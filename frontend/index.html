@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#f7f7f8">
-  <meta name="description" content="Dashboard dan form prediksi risiko gagal bayar kartu kredit dengan model Backpropagation Neural Network (ONNX) yang berjalan sepenuhnya di browser.">
-  <title>KreditGuard — Prediksi Risiko Gagal Bayar</title>
+  <meta name="description" content="Dashboard dan form klasifikasi risiko gagal bayar kartu kredit dengan model Backpropagation Neural Network (ONNX) yang berjalan sepenuhnya di browser.">
+  <title>KreditGuard — Klasifikasi Risiko Gagal Bayar</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/css/styles.css">
   <link rel="stylesheet" href="assets/css/minimal.css">
@@ -46,7 +46,7 @@
             <path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
             <circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="1.7"/>
           </svg>
-          <span>Prediksi Baru</span>
+          <span>Klasifikasi Baru</span>
         </button>
         <button class="nav-link" type="button" data-view="history">
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -61,7 +61,7 @@
         <div class="note-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z" stroke="currentColor" stroke-width="1.6"/><path d="M12 10v6m0-9.3v.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         </div>
-        <p><strong>Hasil prediksi model</strong>, bukan kepastian bahwa nasabah akan gagal bayar.</p>
+        <p><strong>Hasil klasifikasi model</strong>, bukan kepastian bahwa nasabah akan gagal bayar.</p>
       </div>
 
       <div class="sidebar-footer">
@@ -107,7 +107,7 @@
               <p>Masukkan profil dan riwayat kredit nasabah dalam Rupiah. Aplikasi mengonversi nominal ke TWD, lalu menjalankan preprocessing dan model BPNN (ONNX) yang sama dengan proses penelitian — seluruhnya di browser Anda.</p>
               <div class="hero-actions">
                 <button class="button button-primary" type="button" data-view="predict">
-                  Mulai Prediksi
+                  Mulai Klasifikasi
                   <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 </button>
                 <button class="button button-ghost" type="button" data-view="history">Lihat Riwayat</button>
@@ -132,7 +132,7 @@
             </div>
           </div>
 
-          <div class="stats-grid" aria-label="Statistik prediksi">
+          <div class="stats-grid" aria-label="Statistik klasifikasi">
             <article class="stat-card">
               <div class="stat-top">
                 <span class="stat-icon stat-icon-blue">
@@ -141,7 +141,7 @@
                 <span class="stat-kicker">Semua waktu</span>
               </div>
               <p class="stat-value" id="statTotal">—</p>
-              <p class="stat-label">Total prediksi di browser ini</p>
+              <p class="stat-label">Total klasifikasi di browser ini</p>
             </article>
             <article class="stat-card">
               <div class="stat-top">
@@ -180,7 +180,7 @@
               <div class="card-head">
                 <div>
                   <p class="eyebrow">Aktivitas terbaru</p>
-                  <h2>Riwayat prediksi</h2>
+                  <h2>Riwayat klasifikasi</h2>
                 </div>
                 <button class="text-button" type="button" data-view="history">Lihat semua <span aria-hidden="true">→</span></button>
               </div>
@@ -211,10 +211,10 @@
                   </div>
                 </div>
                 <div class="donut-wrap">
-                  <div class="donut" id="donutChart" role="img" aria-label="Distribusi hasil prediksi belum dimuat">
+                  <div class="donut" id="donutChart" role="img" aria-label="Distribusi hasil klasifikasi belum dimuat">
                     <div class="donut-center">
                       <strong id="donutTotal">—</strong>
-                      <span>prediksi</span>
+                      <span>klasifikasi</span>
                     </div>
                   </div>
                   <div class="legend-list">
@@ -243,12 +243,12 @@
           </div>
         </section>
 
-        <!-- ============================= PREDIKSI ============================= -->
+        <!-- ============================= KLASIFIKASI ============================= -->
         <section class="view" id="view-predict" data-view-panel="predict" aria-labelledby="predictHeading" hidden>
           <div class="section-intro">
             <div>
               <span class="pill pill-light"><span class="pill-dot"></span>23 fitur input</span>
-              <h2 id="predictHeading">Prediksi risiko gagal bayar</h2>
+              <h2 id="predictHeading">Klasifikasi risiko gagal bayar</h2>
               <p>Isi seluruh data nasabah. Nominal menggunakan Rupiah; konversi ke TWD dilakukan satu kali di browser dengan kurs terbaru yang tervalidasi.</p>
             </div>
             <div class="example-actions">
@@ -268,18 +268,18 @@
           <section class="result-panel" id="resultPanel" aria-live="polite" hidden>
             <div class="result-head">
               <div>
-                <span class="result-badge" id="resultBadge">Hasil prediksi model</span>
+                <span class="result-badge" id="resultBadge">Hasil klasifikasi model</span>
                 <h2 id="resultTitle">Menunggu hasil</h2>
                 <p id="resultSubtitle"></p>
               </div>
-              <button class="icon-button" type="button" id="closeResultButton" aria-label="Tutup hasil prediksi">
+              <button class="icon-button" type="button" id="closeResultButton" aria-label="Tutup hasil klasifikasi">
                 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
               </button>
             </div>
 
             <div class="result-grid">
               <div class="result-class" id="resultClassCard">
-                <span class="result-class-kicker">Kelas prediksi</span>
+                <span class="result-class-kicker">Kelas klasifikasi</span>
                 <strong id="resultClassLabel">—</strong>
                 <span class="result-threshold" id="resultThreshold">Threshold 0,50</span>
               </div>
@@ -297,10 +297,10 @@
             </div>
 
             <div class="result-meta-grid">
-              <div><span>Waktu prediksi</span><strong id="resultTime">—</strong></div>
+              <div><span>Waktu klasifikasi</span><strong id="resultTime">—</strong></div>
               <div><span>Kurs dipakai</span><strong id="resultRate">—</strong></div>
               <div><span>Model dipakai</span><strong id="resultModel">—</strong></div>
-              <div><span>ID prediksi</span><strong id="resultId">—</strong></div>
+              <div><span>ID klasifikasi</span><strong id="resultId">—</strong></div>
               <div><span>Penyimpanan lokal</span><strong id="resultSaved">—</strong></div>
             </div>
 
@@ -309,16 +309,16 @@
               <div class="result-summary" id="resultInputSummary"></div>
             </details>
 
-            <p class="disclaimer">Hasil prediksi model ini adalah estimasi statistik, bukan kepastian bahwa nasabah akan gagal bayar. Gunakan sebagai salah satu bahan pertimbangan, bukan satu-satunya dasar keputusan kredit.</p>
+            <p class="disclaimer">Hasil klasifikasi model ini adalah estimasi statistik, bukan kepastian bahwa nasabah akan gagal bayar. Gunakan sebagai salah satu bahan pertimbangan, bukan satu-satunya dasar keputusan kredit.</p>
           </section>
 
           <form id="predictionForm" novalidate>
             <fieldset class="form-card model-picker">
               <legend>
                 <span class="legend-number">00</span>
-                <span><strong>Model prediksi</strong><small>Pilih satu dari tiga model BPNN hasil penelitian</small></span>
+                <span><strong>Model klasifikasi</strong><small>Pilih satu dari tiga model BPNN hasil penelitian</small></span>
               </legend>
-              <div class="model-options" id="modelOptions" role="radiogroup" aria-label="Model prediksi"></div>
+              <div class="model-options" id="modelOptions" role="radiogroup" aria-label="Model klasifikasi"></div>
               <p class="microcopy" id="modelPickerCount">Memuat daftar model…</p>
             </fieldset>
 
@@ -560,7 +560,7 @@
                     </span>
                     <div>
                       <p class="eyebrow">Langkah terakhir</p>
-                      <h3>Jalankan prediksi</h3>
+                      <h3>Jalankan klasifikasi</h3>
                     </div>
                   </div>
                   <div class="rate-box">
@@ -571,9 +571,9 @@
                     <strong id="formRateValue">Memuat…</strong>
                     <span id="formRateUpdated">—</span>
                   </div>
-                  <p class="microcopy">Nominal dikonversi di browser dengan satu kurs yang sama untuk semua field pada satu prediksi.</p>
+                  <p class="microcopy">Nominal dikonversi di browser dengan satu kurs yang sama untuk semua field pada satu klasifikasi.</p>
                   <button class="button button-primary button-block" type="submit" id="submitButton">
-                    <span class="button-label">Prediksi Sekarang</span>
+                    <span class="button-label">Klasifikasi Sekarang</span>
                     <span class="spinner" aria-hidden="true"></span>
                   </button>
                   <button class="button button-ghost button-block button-small" type="button" id="resetFormButton">Kosongkan form</button>
@@ -591,11 +591,11 @@
         <section class="view" id="view-history" data-view-panel="history" aria-labelledby="historyHeading" hidden>
           <div class="section-intro">
             <div>
-              <span class="pill pill-light"><span class="pill-dot"></span>Audit prediksi</span>
-              <h2 id="historyHeading">Riwayat prediksi</h2>
+              <span class="pill pill-light"><span class="pill-dot"></span>Audit klasifikasi</span>
+              <h2 id="historyHeading">Riwayat klasifikasi</h2>
               <p>Setiap baris menyimpan snapshot 23 fitur dalam Rupiah, nilai TWD, kurs yang dipakai, serta probabilitas model. Riwayat hanya tersimpan di browser ini (localStorage) dan tidak dikirim ke mana pun.</p>
             </div>
-            <button class="button button-primary button-small" type="button" data-view="predict">Prediksi Baru</button>
+            <button class="button button-primary button-small" type="button" data-view="predict">Klasifikasi Baru</button>
           </div>
           <section class="card table-card history-card">
             <div class="table-wrap">

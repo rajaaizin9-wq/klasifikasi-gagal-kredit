@@ -89,9 +89,9 @@ Buka situs, lalu:
 - [ ] Kartu **Model BPNN** menampilkan `3 model · threshold 0,50`.
 - [ ] Pemilih model menampilkan tiga kartu (E9, E22, E23) dengan metrik uji dan tombol **Lihat grafik loss**.
 - [ ] Chip kurs menampilkan nilai Rupiah per 1 TWD (bukan “Tidak tersedia”).
-- [ ] Tombol **Contoh aman** → prediksi menghasilkan Class 0 atau Class 1 beserta P(Class 0)/P(Class 1).
-- [ ] Hasil menampilkan waktu prediksi, kurs yang dipakai, model yang dipakai, dan ID riwayat.
-- [ ] Mengganti model lalu memprediksi ulang menghasilkan probabilitas dari model tersebut (tercatat di riwayat).
+- [ ] Tombol **Contoh aman** → klasifikasi menghasilkan Class 0 atau Class 1 beserta P(Class 0)/P(Class 1).
+- [ ] Hasil menampilkan waktu klasifikasi, kurs yang dipakai, model yang dipakai, dan ID riwayat.
+- [ ] Mengganti model lalu melakukan klasifikasi ulang menghasilkan probabilitas dari model tersebut (tercatat di riwayat).
 - [ ] Muat ulang halaman → pilihan model dan riwayat tetap ada (localStorage).
 - [ ] DevTools → Network: hanya `frontend/assets/model/*` (+ grafik loss), CDN ONNX, dan `open.er-api.com`. Tidak ada data form yang terkirim.
 
@@ -130,5 +130,5 @@ Tidak ada konfigurasi CORS: halaman dan artifact berasal dari origin yang sama.
 
 - [ ] Tidak ada `.env`, API key, atau service role key di repo.
 - [ ] Artifact sumber (`*.keras`, `*.joblib`) tidak di-commit.
-- [ ] Disklaimer “hasil prediksi model, bukan kepastian” tetap tampil.
+- [ ] Disklaimer “hasil klasifikasi model, bukan kepastian” tetap tampil.
 - [ ] Bobot model memang boleh publik (konsekuensi situs statis).

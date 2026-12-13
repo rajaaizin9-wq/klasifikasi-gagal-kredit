@@ -38,8 +38,8 @@ const historyStore = new HistoryStore({ limit: CONFIG.HISTORY_LIMIT });
 
 const VIEW_META = {
   dashboard: { eyebrow: "Ringkasan model", title: "Dashboard", doc: "Dashboard" },
-  predict: { eyebrow: "Analisis kredit", title: "Prediksi Risiko", doc: "Prediksi Risiko" },
-  history: { eyebrow: "Audit prediksi", title: "Riwayat Prediksi", doc: "Riwayat Prediksi" },
+  predict: { eyebrow: "Analisis kredit", title: "Klasifikasi Risiko", doc: "Klasifikasi Risiko" },
+  history: { eyebrow: "Audit klasifikasi", title: "Riwayat Klasifikasi", doc: "Riwayat Klasifikasi" },
 };
 
 const state = {
@@ -292,7 +292,7 @@ function updateActiveModel() {
   const model = modelById(state.modelId);
   if (el.modelPickerCount) {
     el.modelPickerCount.textContent = model
-      ? `Model aktif: ${model.label}. Prediksi berikutnya memakai model ini.`
+      ? `Model aktif: ${model.label}. Klasifikasi berikutnya memakai model ini.`
       : "Model belum tersedia.";
   }
   if (!el.modelOptions) return;
@@ -419,7 +419,7 @@ function renderRateUnavailable() {
   el.rateChipValue.textContent = "Tidak tersedia";
   el.rateChipTime.textContent = "";
   el.formRateValue.textContent = "Kurs tidak tersedia";
-  el.formRateUpdated.textContent = "Prediksi ditolak hingga kurs valid diperoleh.";
+  el.formRateUpdated.textContent = "Klasifikasi ditolak hingga kurs valid diperoleh.";
   el.sideRateValue.textContent = "—";
   el.sideRateUpdated.textContent = "—";
   el.sideRateFetched.textContent = "—";
@@ -532,7 +532,7 @@ function renderDashboard() {
 function renderDonut(total, class0) {
   if (!total) {
     el.donutChart.style.background = "conic-gradient(#e4e4e7 0 100%)";
-    el.donutChart.setAttribute("aria-label", "Belum ada data prediksi");
+    el.donutChart.setAttribute("aria-label", "Belum ada data klasifikasi");
     return;
   }
   const safeDeg = (class0 / total) * 360;
@@ -540,7 +540,7 @@ function renderDonut(total, class0) {
     `conic-gradient(#16a34a 0deg ${safeDeg}deg, #dc2626 ${safeDeg}deg 360deg)`;
   el.donutChart.setAttribute(
     "aria-label",
-    `${class0} prediksi tidak gagal bayar dan ${total - class0} prediksi gagal bayar dari ${total} total prediksi.`
+    `${class0} klasifikasi tidak gagal bayar dan ${total - class0} klasifikasi gagal bayar dari ${total} total klasifikasi.`
   );
 }
 
@@ -548,7 +548,7 @@ function renderRecent(items) {
   el.recentTableBody.replaceChildren();
   if (!Array.isArray(items) || items.length === 0) {
     el.recentTableBody.appendChild(
-      placeholderRow("Belum ada prediksi. Mulai dengan membuat prediksi baru.", 5)
+      placeholderRow("Belum ada klasifikasi. Mulai dengan membuat klasifikasi baru.", 5)
     );
     return;
   }
@@ -580,7 +580,7 @@ function renderHistory() {
 
   if (!items.length) {
     el.historyTableBody.appendChild(
-      placeholderRow("Belum ada riwayat prediksi di browser ini.", 8)
+      placeholderRow("Belum ada riwayat klasifikasi di browser ini.", 8)
     );
   } else {
     items.forEach((item) => {
@@ -614,8 +614,8 @@ function renderHistory() {
   const from = total === 0 ? 0 : page * pageSize + 1;
   const to = Math.min(total, (page + 1) * pageSize);
   el.historyCount.textContent = total
-    ? `Menampilkan ${formatNumber(from, 0)}–${formatNumber(to, 0)} dari ${formatNumber(total, 0)} prediksi`
-    : "Total 0 prediksi";
+    ? `Menampilkan ${formatNumber(from, 0)}–${formatNumber(to, 0)} dari ${formatNumber(total, 0)} klasifikasi`
+    : "Total 0 klasifikasi";
   el.historyPageLabel.textContent = `Hal. ${current} / ${pages}`;
   el.prevPageButton.disabled = page <= 0;
   el.nextPageButton.disabled = page + 1 >= pages;
@@ -804,7 +804,7 @@ async function handleSubmit(event) {
     }
     if (!rate) {
       throw new Error(
-        "Kurs TWD-IDR tidak tersedia atau kedaluwarsa. Prediksi dihentikan."
+        "Kurs TWD-IDR tidak tersedia atau kedaluwarsa. Klasifikasi dihentikan."
       );
     }
 
@@ -851,7 +851,7 @@ async function handleSubmit(event) {
     if (state.view === "history") loadHistory(0);
     el.resultPanel.hidden = false;
     el.resultPanel.scrollIntoView({ behavior: "smooth", block: "start" });
-    showToast("Prediksi berhasil dihitung di browser.", "success", 3000);
+    showToast("Klasifikasi berhasil dihitung di browser.", "success", 3000);
   } catch (error) {
     el.formError.textContent = error.message;
     el.formError.hidden = false;
@@ -867,7 +867,7 @@ function setSubmitting(loading) {
   el.submitButton.disabled = loading;
   el.submitButton.classList.toggle("is-loading", loading);
   const label = el.submitButton.querySelector(".button-label");
-  if (label) label.textContent = loading ? "Menghitung…" : "Prediksi Sekarang";
+  if (label) label.textContent = loading ? "Menghitung…" : "Klasifikasi Sekarang";
 }
 
 const EXAMPLE_PRESETS = {
@@ -935,8 +935,8 @@ function fillExample(kind) {
   el.formError.hidden = true;
   showToast(
     kind === "safe"
-      ? "Contoh nasabah risiko rendah terisi. Periksa kembali sebelum memprediksi."
-      : "Contoh nasabah risiko tinggi terisi. Periksa kembali sebelum memprediksi.",
+      ? "Contoh nasabah risiko rendah terisi. Periksa kembali sebelum melakukan klasifikasi."
+      : "Contoh nasabah risiko tinggi terisi. Periksa kembali sebelum melakukan klasifikasi.",
     "info",
     3300
   );
@@ -947,10 +947,10 @@ function fillExample(kind) {
 
 function renderResult(result) {
   const isRisk = Number(result.prediction) === 1;
-  el.resultBadge.textContent = "Hasil prediksi model";
+  el.resultBadge.textContent = "Hasil klasifikasi model";
   el.resultTitle.textContent = isRisk
-    ? "Hasil prediksi model: risiko gagal bayar"
-    : "Hasil prediksi model: tidak terindikasi gagal bayar";
+    ? "Hasil klasifikasi model: risiko gagal bayar"
+    : "Hasil klasifikasi model: tidak terindikasi gagal bayar";
   el.resultSubtitle.textContent = isRisk
     ? "Probabilitas Class 1 berada pada atau di atas ambang 0,50."
     : "Probabilitas Class 1 berada di bawah ambang 0,50.";

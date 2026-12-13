@@ -1,10 +1,10 @@
 # KreditGuard
 
-Prediksi risiko gagal bayar kartu kredit dengan model **Backpropagation Neural Network (BPNN)** yang berjalan **sepenuhnya di browser** melalui **ONNX Runtime Web**.
+Klasifikasi risiko gagal bayar kartu kredit dengan model **Backpropagation Neural Network (BPNN)** yang berjalan **sepenuhnya di browser** melalui **ONNX Runtime Web**.
 
 Situs ini statis: tidak ada backend, database, atau server aplikasi. Permintaan jaringan hanya untuk artifact model (dari GitHub Pages), runtime ONNX (dari CDN), dan kurs TWD/IDR (dari API publik). Tidak ada data formulir yang dikirim keluar browser.
 
-> Hasil prediksi adalah estimasi statistik model, bukan kepastian bahwa nasabah akan gagal bayar.
+> Hasil klasifikasi adalah estimasi statistik model, bukan kepastian bahwa nasabah akan gagal bayar.
 
 ---
 
@@ -14,7 +14,7 @@ Situs ini statis: tidak ada backend, database, atau server aplikasi. Permintaan 
 Browser
   ├─ form 23 fitur (Rupiah)
   ├─ kurs TWD/IDR  ──► open.er-api.com (validasi + cache)
-  ├─ konversi Rupiah → TWD (2 desimal, sekali per prediksi)
+  ├─ konversi Rupiah → TWD (2 desimal, sekali per klasifikasi)
   ├─ preprocessor.onnx  23 → 29 fitur  (One-Hot + StandardScaler)
   └─ pemilih model → model_e9 / model_e22 / model_e23.onnx
        29 → P(Class 1)  (threshold 0,50)
@@ -43,7 +43,7 @@ Model dan preprocessor berasal dari penelitian dan **tidak dilatih ulang** oleh 
 | Output | **29 fitur** → model BPNN → P(Class 0), P(Class 1) |
 | Threshold | `0.5` |
 
-Nominal dikirim dalam **Rupiah**, dikonversi satu kali ke **TWD** memakai satu kurs per prediksi. Kurs ditolak bila tidak tersedia atau lebih tua dari 48 jam; tidak ada fallback statis.
+Nominal dikirim dalam **Rupiah**, dikonversi satu kali ke **TWD** memakai satu kurs per klasifikasi. Kurs ditolak bila tidak tersedia atau lebih tua dari 48 jam; tidak ada fallback statis.
 
 ## Model penelitian
 
@@ -71,7 +71,7 @@ frontend/                    situs statis (yang di-deploy)
     css/styles.css
     css/minimal.css        tema minimal (dimuat setelah styles.css)
     js/
-      app.js                 UI + alur prediksi
+      app.js                 UI + alur klasifikasi
       contract.js            kontrak 23 fitur, mapping, validasi
       fx.js                  kurs + konversi Rupiah → TWD
       preprocess.js          susun input 23 fitur, baca probabilitas

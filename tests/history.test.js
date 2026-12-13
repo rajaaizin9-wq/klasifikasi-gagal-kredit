@@ -57,7 +57,7 @@ test("paginasi menghitung irisan dengan benar", () => {
   assert.equal(page.items[0].id, "id-4");
 });
 
-test("penyimpanan penuh sebagian tetap menyimpan prediksi terbaru", () => {
+test("penyimpanan penuh sebagian tetap menyimpan klasifikasi terbaru", () => {
   const map = new Map();
   let writes = 0;
   const storage = {
@@ -82,7 +82,7 @@ test("penyimpanan penuh sebagian tetap menyimpan prediksi terbaru", () => {
   assert.equal(store.list()[0].id, "id-1");
 });
 
-test("storage penuh tidak menggagalkan prediksi", () => {
+test("storage penuh tidak menggagalkan klasifikasi", () => {
   const storage = {
     map: new Map(),
     getItem() {
@@ -107,7 +107,7 @@ test("tanpa localStorage hasil tetap dikembalikan", () => {
   assert.deepEqual(store.list(), []);
 });
 
-test("id prediksi selalu unik", () => {
+test("id klasifikasi selalu unik", () => {
   const ids = new Set(Array.from({ length: 5 }, () => createHistoryId()));
   assert.equal(ids.size, 5);
 });

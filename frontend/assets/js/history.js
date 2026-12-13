@@ -1,7 +1,7 @@
 /*
- * Riwayat prediksi lokal (localStorage). Tidak ada data yang dikirim ke server.
+ * Riwayat klasifikasi lokal (localStorage). Tidak ada data yang dikirim ke server.
  * Penyimpanan bersifat best-effort: mode privat / kuota penuh tidak boleh
- * menggagalkan hasil prediksi.
+ * menggagalkan hasil klasifikasi.
  */
 
 import { CONFIG } from "./config.js";

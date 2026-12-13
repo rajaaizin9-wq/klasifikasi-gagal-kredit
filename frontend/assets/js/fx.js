@@ -1,8 +1,8 @@
 /*
  * Kurs TWD -> IDR dan konversi nominal Rupiah.
  *
- * Satu kurs dipakai untuk semua nominal pada satu prediksi. Kurs kedaluwarsa
- * atau gagal diunduh akan menolak prediksi (tanpa fallback statis).
+ * Satu kurs dipakai untuk semua nominal pada satu klasifikasi. Kurs kedaluwarsa
+ * atau gagal diunduh akan menolak klasifikasi (tanpa fallback statis).
  */
 
 import { AMOUNT_FIELDS, MAX_RUPIAH } from "./contract.js";
@@ -113,7 +113,7 @@ export function parseRatePayload(payload, options = {}) {
   }
   const maxAgeMs = Number(maxAgeHours) * 3600 * 1000;
   if (nowMs - updatedAt.getTime() > maxAgeMs) {
-    throw new FxError("Kurs dari penyedia sudah kedaluwarsa; prediksi dihentikan.");
+    throw new FxError("Kurs dari penyedia sudah kedaluwarsa; klasifikasi dihentikan.");
   }
 
   let provider = "exchange-rate-api";
