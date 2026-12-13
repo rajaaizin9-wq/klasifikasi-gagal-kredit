@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#08121f">
+  <meta name="description" content="Dashboard dan form prediksi risiko gagal bayar kartu kredit menggunakan model Backpropagation Neural Network.">
+  <title>KreditGuard — Prediksi Risiko Gagal Bayar</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#mainContent">Lewati ke konten utama</a>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Sidebar aplikasi">
+      <div class="sidebar-top">
+        <a class="brand" href="#view-dashboard" data-view-link="dashboard" aria-label="KreditGuard Dashboard">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none">
+              <path d="M16 3.5 27 8v7.1c0 6.8-4.4 11.7-11 13.4C9.4 26.8 5 21.9 5 15.1V8l11-4.5Z" stroke="currentColor" stroke-width="1.8"/>
+              <path d="m11.4 15.8 3.1 3.1 6.3-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+          <span class="brand-text">
+            <strong>KreditGuard</strong>
+            <small>BPNN Credit Risk</small>
+          </span>
+        </a>
+        <button class="icon-button sidebar-close" id="sidebarClose" type="button" aria-label="Tutup navigasi">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+
+      <nav class="nav" aria-label="Navigasi utama">
+        <p class="nav-label">Menu</p>
+        <button class="nav-link is-active" type="button" data-view="dashboard" aria-current="page">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M4 13h6V4H4v9Zm0 7h6v-4H4v4Zm10 0h6v-9h-6v9Zm0-16v4h6V4h-6Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+          </svg>
+          <span>Dashboard</span>
+        </button>
+        <button class="nav-link" type="button" data-view="predict">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+            <circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="1.7"/>
+          </svg>
+          <span>Prediksi Baru</span>
+        </button>
+        <button class="nav-link" type="button" data-view="history">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+            <circle cx="19" cy="17" r="2" stroke="currentColor" stroke-width="1.7"/>
+          </svg>
+          <span>Riwayat</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-note">
+        <div class="note-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z" stroke="currentColor" stroke-width="1.6"/><path d="M12 10v6m0-9.3v.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </div>
+        <p><strong>Hasil prediksi model</strong>, bukan kepastian bahwa nasabah akan gagal bayar.</p>
+      </div>
+
+      <div class="sidebar-footer">
+        <span class="status-dot" id="sidebarApiDot" aria-hidden="true"></span>
+        <span id="sidebarApiLabel">Menghubungkan API…</span>
+        <span class="version">v1.0</span>
+      </div>
+    </aside>
+
+    <div class="sidebar-scrim" id="sidebarScrim" hidden></div>
+
+    <div class="app-main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-button menu-toggle" id="menuToggle" type="button" aria-label="Buka navigasi" aria-controls="sidebar" aria-expanded="false">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          </button>
+          <div>
+            <p class="eyebrow" id="pageEyebrow">Ringkasan model</p>
+            <h1 id="pageTitle">Dashboard</h1>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <div class="rate-chip" id="rateChip" title="Kurs TWD ke IDR yang dipakai backend">
+            <span class="rate-chip-label">TWD / IDR</span>
+            <strong id="rateChipValue">Memuat…</strong>
+            <span id="rateChipTime" class="rate-chip-time"></span>
+          </div>
+          <div class="api-status" id="apiStatus" title="Status koneksi API">
+            <span class="status-dot" id="apiDot" aria-hidden="true"></span>
+            <span id="apiStatusText">Menghubungkan…</span>
+          </div>
+        </div>
+      </header>
+
+      <main class="content" id="mainContent" tabindex="-1">
+        <!-- ============================= DASHBOARD ============================= -->
+        <section class="view is-active" id="view-dashboard" data-view-panel="dashboard" aria-labelledby="dashboardHeading">
+          <div class="hero-card">
+            <div class="hero-copy">
+              <span class="pill"><span class="pill-dot"></span>Backpropagation Neural Network</span>
+              <h2 id="dashboardHeading">Pantau risiko gagal bayar dalam satu dashboard.</h2>
+              <p>Masukkan profil dan riwayat kredit nasabah dalam Rupiah. Server mengonversi nominal ke TWD, lalu menjalankan preprocessing dan model BPNN yang sama dengan proses penelitian.</p>
+              <div class="hero-actions">
+                <button class="button button-primary" type="button" data-view="predict">
+                  Mulai Prediksi
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+                <button class="button button-ghost" type="button" data-view="history">Lihat Riwayat</button>
+              </div>
+            </div>
+            <div class="hero-net" aria-hidden="true">
+              <div class="net-node net-node-a"></div>
+              <div class="net-node net-node-b"></div>
+              <div class="net-node net-node-c"></div>
+              <div class="net-node net-node-d"></div>
+              <div class="net-node net-node-e"></div>
+              <div class="net-node net-node-f"></div>
+              <svg viewBox="0 0 240 180" fill="none">
+                <path d="M38 48 119 91M38 48l81 87M38 132l81-41M38 132l81 3M201 39l-82 52M201 39l-82 96M201 132l-82-41M201 132l-82 3" stroke="currentColor" stroke-opacity=".35" stroke-width="1"/>
+                <circle cx="38" cy="48" r="4" fill="currentColor"/><circle cx="38" cy="132" r="4" fill="currentColor"/>
+                <circle cx="119" cy="91" r="4" fill="currentColor"/><circle cx="119" cy="138" r="4" fill="currentColor"/>
+                <circle cx="201" cy="39" r="4" fill="currentColor"/><circle cx="201" cy="132" r="4" fill="currentColor"/>
+              </svg>
+              <span class="net-label">input <b>23</b></span>
+              <span class="net-label net-label-center">hidden layer</span>
+              <span class="net-label net-label-right">probabilitas</span>
+            </div>
+          </div>
+
+          <div class="stats-grid" aria-label="Statistik prediksi">
+            <article class="stat-card">
+              <div class="stat-top">
+                <span class="stat-icon stat-icon-blue">
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 19V9m5 10V5m5 14v-7m5 7V8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                </span>
+                <span class="stat-kicker">Semua waktu</span>
+              </div>
+              <p class="stat-value" id="statTotal">—</p>
+              <p class="stat-label">Total prediksi tersimpan</p>
+            </article>
+            <article class="stat-card">
+              <div class="stat-top">
+                <span class="stat-icon stat-icon-green">
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 12 4.2 4.2L19 6.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </span>
+                <span class="stat-kicker">Class 0</span>
+              </div>
+              <p class="stat-value" id="statClass0">—</p>
+              <p class="stat-label">Tidak mengalami gagal bayar</p>
+            </article>
+            <article class="stat-card">
+              <div class="stat-top">
+                <span class="stat-icon stat-icon-red">
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 8v5m0 3.2v.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M10.2 4.6 3.3 17a2 2 0 0 0 1.7 3h14a2 2 0 0 0 1.7-3L13.8 4.6a2 2 0 0 0-3.6 0Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+                </span>
+                <span class="stat-kicker">Class 1</span>
+              </div>
+              <p class="stat-value" id="statClass1">—</p>
+              <p class="stat-label">Mengalami gagal bayar</p>
+            </article>
+            <article class="stat-card stat-card-status">
+              <div class="stat-top">
+                <span class="stat-icon stat-icon-slate">
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 4.5 7v6.6c0 4.6 3.2 7.4 7.5 8.4 4.3-1 7.5-3.8 7.5-8.4V7L12 3Z" stroke="currentColor" stroke-width="1.6"/><path d="m9 13 2-2 2 2 2-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </span>
+                <span class="stat-kicker">Model BPNN</span>
+              </div>
+              <p class="stat-value stat-value-text" id="statModelState">Memeriksa…</p>
+              <p class="stat-label" id="statModelLabel">Status runtime model</p>
+            </article>
+          </div>
+
+          <div class="dashboard-grid">
+            <section class="card table-card">
+              <div class="card-head">
+                <div>
+                  <p class="eyebrow">Aktivitas terbaru</p>
+                  <h2>Riwayat prediksi</h2>
+                </div>
+                <button class="text-button" type="button" data-view="history">Lihat semua <span aria-hidden="true">→</span></button>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Waktu</th>
+                      <th scope="col">Limit (Rp)</th>
+                      <th scope="col">Usia</th>
+                      <th scope="col">Hasil</th>
+                      <th scope="col">P(Class 1)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="recentTableBody">
+                    <tr><td colspan="5" class="table-placeholder">Memuat riwayat…</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <aside class="dashboard-side">
+              <section class="card distribution-card">
+                <div class="card-head">
+                  <div>
+                    <p class="eyebrow">Distribusi hasil</p>
+                    <h2>Class 0 vs Class 1</h2>
+                  </div>
+                </div>
+                <div class="donut-wrap">
+                  <div class="donut" id="donutChart" role="img" aria-label="Distribusi hasil prediksi belum dimuat">
+                    <div class="donut-center">
+                      <strong id="donutTotal">—</strong>
+                      <span>prediksi</span>
+                    </div>
+                  </div>
+                  <div class="legend-list">
+                    <div class="legend-item"><span class="legend-dot legend-safe"></span><span>Tidak gagal bayar</span><strong id="legendClass0">—</strong></div>
+                    <div class="legend-item"><span class="legend-dot legend-risk"></span><span>Gagal bayar</span><strong id="legendClass1">—</strong></div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="card info-card">
+                <div class="card-head compact">
+                  <div>
+                    <p class="eyebrow">Kurs aktif</p>
+                    <h2>TWD → IDR</h2>
+                  </div>
+                  <span class="live-badge" id="rateLiveBadge">Live</span>
+                </div>
+                <dl class="info-list">
+                  <div><dt>1 TWD</dt><dd id="sideRateValue">—</dd></div>
+                  <div><dt>Diperbarui</dt><dd id="sideRateUpdated">—</dd></div>
+                  <div><dt>Diambil server</dt><dd id="sideRateFetched">—</dd></div>
+                </dl>
+                <p class="microcopy">Kurs diambil backend dari API publik dan dipakai satu kali untuk konversi nominal sebelum preprocessing.</p>
+              </section>
+            </aside>
+          </div>
+        </section>
+
+        <!-- ============================= PREDIKSI ============================= -->
+        <section class="view" id="view-predict" data-view-panel="predict" aria-labelledby="predictHeading" hidden>
+          <div class="section-intro">
+            <div>
+              <span class="pill pill-light"><span class="pill-dot"></span>23 fitur input</span>
+              <h2 id="predictHeading">Prediksi risiko gagal bayar</h2>
+              <p>Isi seluruh data nasabah. Nominal menggunakan Rupiah; konversi ke TWD dilakukan satu kali oleh server dengan kurs terbaru yang tervalidasi.</p>
+            </div>
+            <div class="example-actions">
+              <button class="button button-ghost button-small" type="button" id="fillSafeExampleButton">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 12 4 4 10-10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                Contoh aman
+              </button>
+              <button class="button button-ghost button-small" type="button" id="fillRiskExampleButton">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4 3 20h18L12 4Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 10v4m0 2.5v.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                Contoh berisiko
+              </button>
+            </div>
+          </div>
+
+          <div class="form-error" id="formError" role="alert" hidden></div>
+
+          <section class="result-panel" id="resultPanel" aria-live="polite" hidden>
+            <div class="result-head">
+              <div>
+                <span class="result-badge" id="resultBadge">Hasil prediksi model</span>
+                <h2 id="resultTitle">Menunggu hasil</h2>
+                <p id="resultSubtitle"></p>
+              </div>
+              <button class="icon-button" type="button" id="closeResultButton" aria-label="Tutup hasil prediksi">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+
+            <div class="result-grid">
+              <div class="result-class" id="resultClassCard">
+                <span class="result-class-kicker">Kelas prediksi</span>
+                <strong id="resultClassLabel">—</strong>
+                <span class="result-threshold" id="resultThreshold">Threshold 0,50</span>
+              </div>
+              <div class="probability-panel">
+                <div class="probability-row">
+                  <div class="probability-label"><span>Class 0 · Tidak gagal bayar</span><strong id="resultProb0">0%</strong></div>
+                  <div class="progress"><span class="progress-fill progress-safe" id="resultBar0"></span></div>
+                </div>
+                <div class="probability-row">
+                  <div class="probability-label"><span>Class 1 · Gagal bayar</span><strong id="resultProb1">0%</strong></div>
+                  <div class="progress"><span class="progress-fill progress-risk" id="resultBar1"></span></div>
+                </div>
+                <p class="microcopy" id="resultInterpretation"></p>
+              </div>
+            </div>
+
+            <div class="result-meta-grid">
+              <div><span>Waktu prediksi</span><strong id="resultTime">—</strong></div>
+              <div><span>Kurs dipakai</span><strong id="resultRate">—</strong></div>
+              <div><span>ID riwayat</span><strong id="resultId">—</strong></div>
+              <div><span>Penyimpanan</span><strong id="resultSaved">—</strong></div>
+            </div>
+
+            <details class="result-details">
+              <summary>Ringkasan input dan nilai TWD</summary>
+              <div class="result-summary" id="resultInputSummary"></div>
+            </details>
+
+            <p class="disclaimer">Hasil prediksi model ini adalah estimasi statistik, bukan kepastian bahwa nasabah akan gagal bayar. Gunakan sebagai salah satu bahan pertimbangan, bukan satu-satunya dasar keputusan kredit.</p>
+          </section>
+
+          <form id="predictionForm" novalidate>
+            <div class="form-layout">
+              <div class="form-main">
+                <fieldset class="form-card">
+                  <legend>
+                    <span class="legend-number">01</span>
+                    <span><strong>Informasi nasabah</strong><small>Profil dasar dan limit kredit</small></span>
+                  </legend>
+                  <div class="field-grid field-grid-3">
+                    <label class="field">
+                      <span class="field-label">Limit kredit <span class="required">*</span></span>
+                      <span class="input-wrap input-money">
+                        <span class="input-prefix">Rp</span>
+                        <input type="text" name="LIMIT_BAL" data-money autocomplete="off" inputmode="numeric" placeholder="5.000.000" required>
+                      </span>
+                      <span class="field-hint">Nominal Rupiah, tanpa desimal.</span>
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Jenis kelamin <span class="required">*</span></span>
+                      <select name="SEX" required>
+                        <option value="1">Laki-laki</option>
+                        <option value="2">Perempuan</option>
+                      </select>
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Pendidikan <span class="required">*</span></span>
+                      <select name="EDUCATION" required>
+                        <option value="2">Universitas / S1</option>
+                        <option value="1">Pascasarjana / S2–S3</option>
+                        <option value="3">SMA / sederajat</option>
+                        <option value="4">Lainnya / tidak diketahui</option>
+                      </select>
+                      <span class="field-hint">Kategori 0, 5, dan 6 digabung ke "Lainnya (4)" sesuai preprocessing model.</span>
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Status pernikahan <span class="required">*</span></span>
+                      <select name="MARRIAGE" required>
+                        <option value="2">Belum menikah</option>
+                        <option value="1">Menikah</option>
+                        <option value="3">Lainnya / tidak diketahui</option>
+                      </select>
+                      <span class="field-hint">Kategori 0 digabung ke "Lainnya (3)" sesuai preprocessing model.</span>
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Usia <span class="required">*</span></span>
+                      <span class="input-wrap input-suffix">
+                        <input type="number" name="AGE" min="18" max="100" step="1" placeholder="35" required>
+                        <span class="input-suffix-text">tahun</span>
+                      </span>
+                    </label>
+                  </div>
+                </fieldset>
+
+                <fieldset class="form-card">
+                  <legend>
+                    <span class="legend-number">02</span>
+                    <span><strong>Riwayat status pembayaran</strong><small>Status tagihan 6 bulan terakhir</small></span>
+                  </legend>
+                  <p class="field-group-note">Nilai negatif dipertahankan sesuai dataset dan tidak diubah oleh aplikasi. <code>-2</code> berarti tidak ada konsumsi/tagihan, <code>-1</code> berarti dibayar penuh.</p>
+                  <div class="field-grid field-grid-3">
+                    <label class="field">
+                      <span class="field-label">Bulan ke-1 (PAY_0) <span class="required">*</span></span>
+                      <select name="PAY_0" required>
+                        <option value="-2">-2 — Tidak ada tagihan</option>
+                        <option value="-1">-1 — Dibayar penuh</option>
+                        <option value="0" selected>0 — Pembayaran minimum</option>
+                        <option value="1">1 — Terlambat 1 bulan</option>
+                        <option value="2">2 — Terlambat 2 bulan</option>
+                        <option value="3">3 — Terlambat 3 bulan</option>
+                        <option value="4">4 — Terlambat 4 bulan</option>
+                        <option value="5">5 — Terlambat 5 bulan</option>
+                        <option value="6">6 — Terlambat 6 bulan</option>
+                        <option value="7">7 — Terlambat 7 bulan</option>
+                        <option value="8">8 — Terlambat 8 bulan</option>
+                        <option value="9">9 — Terlambat 9 bulan</option>
+                      </select>
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Bulan ke-2 (PAY_2) <span class="required">*</span></span>
+                      <select name="PAY_2" required>
+                        <option value="-2">-2 — Tidak ada tagihan</option>
+                        <option value="-1">-1 — Dibayar penuh</option>
+                        <option value="0" selected>0 — Pembayaran minimum</option>
+                        <option value="1">1 — Terlambat 1 bulan</option>
+                        <option value="2">2 — Terlambat 2 bulan</option>
+                        <option value="3">3 — Terlambat 3 bulan</option>
+                        <option value="4">4 — Terlambat 4 bulan</option>
+                        <option value="5">5 — Terlambat 5 bulan</option>
+                        <option value="6">6 — Terlambat 6 bulan</option>
+                        <option value="7">7 — Terlambat 7 bulan</option>
+                        <option value="8">8 — Terlambat 8 bulan</option>
+                        <option value="9">9 — Terlambat 9 bulan</option>
+                      </select>
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Bulan ke-3 (PAY_3) <span class="required">*</span></span>
+                      <select name="PAY_3" required>
+                        <option value="-2">-2 — Tidak ada tagihan</option>
+                        <option value="-1">-1 — Dibayar penuh</option>
+                        <option value="0" selected>0 — Pembayaran minimum</option>
+                        <option value="1">1 — Terlambat 1 bulan</option>
+                        <option value="2">2 — Terlambat 2 bulan</option>
+                        <option value="3">3 — Terlambat 3 bulan</option>
+                        <option value="4">4 — Terlambat 4 bulan</option>
+                        <option value="5">5 — Terlambat 5 bulan</option>
+                        <option value="6">6 — Terlambat 6 bulan</option>
+                        <option value="7">7 — Terlambat 7 bulan</option>
+                        <option value="8">8 — Terlambat 8 bulan</option>
+                        <option value="9">9 — Terlambat 9 bulan</option>
+                      </select>
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Bulan ke-4 (PAY_4) <span class="required">*</span></span>
+                      <select name="PAY_4" required>
+                        <option value="-2">-2 — Tidak ada tagihan</option>
+                        <option value="-1">-1 — Dibayar penuh</option>
+                        <option value="0" selected>0 — Pembayaran minimum</option>
+                        <option value="1">1 — Terlambat 1 bulan</option>
+                        <option value="2">2 — Terlambat 2 bulan</option>
+                        <option value="3">3 — Terlambat 3 bulan</option>
+                        <option value="4">4 — Terlambat 4 bulan</option>
+                        <option value="5">5 — Terlambat 5 bulan</option>
+                        <option value="6">6 — Terlambat 6 bulan</option>
+                        <option value="7">7 — Terlambat 7 bulan</option>
+                        <option value="8">8 — Terlambat 8 bulan</option>
+                        <option value="9">9 — Terlambat 9 bulan</option>
+                      </select>
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Bulan ke-5 (PAY_5) <span class="required">*</span></span>
+                      <select name="PAY_5" required>
+                        <option value="-2">-2 — Tidak ada tagihan</option>
+                        <option value="-1">-1 — Dibayar penuh</option>
+                        <option value="0" selected>0 — Pembayaran minimum</option>
+                        <option value="1">1 — Terlambat 1 bulan</option>
+                        <option value="2">2 — Terlambat 2 bulan</option>
+                        <option value="3">3 — Terlambat 3 bulan</option>
+                        <option value="4">4 — Terlambat 4 bulan</option>
+                        <option value="5">5 — Terlambat 5 bulan</option>
+                        <option value="6">6 — Terlambat 6 bulan</option>
+                        <option value="7">7 — Terlambat 7 bulan</option>
+                        <option value="8">8 — Terlambat 8 bulan</option>
+                        <option value="9">9 — Terlambat 9 bulan</option>
+                      </select>
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Bulan ke-6 (PAY_6) <span class="required">*</span></span>
+                      <select name="PAY_6" required>
+                        <option value="-2">-2 — Tidak ada tagihan</option>
+                        <option value="-1">-1 — Dibayar penuh</option>
+                        <option value="0" selected>0 — Pembayaran minimum</option>
+                        <option value="1">1 — Terlambat 1 bulan</option>
+                        <option value="2">2 — Terlambat 2 bulan</option>
+                        <option value="3">3 — Terlambat 3 bulan</option>
+                        <option value="4">4 — Terlambat 4 bulan</option>
+                        <option value="5">5 — Terlambat 5 bulan</option>
+                        <option value="6">6 — Terlambat 6 bulan</option>
+                        <option value="7">7 — Terlambat 7 bulan</option>
+                        <option value="8">8 — Terlambat 8 bulan</option>
+                        <option value="9">9 — Terlambat 9 bulan</option>
+                      </select>
+                    </label>
+                  </div>
+                </fieldset>
+
+                <fieldset class="form-card">
+                  <legend>
+                    <span class="legend-number">03</span>
+                    <span><strong>Riwayat tagihan</strong><small>Nominal tagihan per bulan (Rupiah)</small></span>
+                  </legend>
+                  <p class="field-group-note">Nilai tagihan boleh negatif bila terdapat saldo kredit, sesuai karakteristik dataset.</p>
+                  <div class="field-grid field-grid-3">
+                    <label class="field">
+                      <span class="field-label">Tagihan bulan ke-1 <span class="required">*</span></span>
+                      <span class="input-wrap input-money"><span class="input-prefix">Rp</span><input type="text" name="BILL_AMT1" data-money data-allow-negative autocomplete="off" inputmode="numeric" placeholder="1.000.000" required></span>
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Tagihan bulan ke-2 <span class="required">*</span></span>
+                      <span class="input-wrap input-money"><span class="input-prefix">Rp</span><input type="text" name="BILL_AMT2" data-money data-allow-negative autocomplete="off" inputmode="numeric" placeholder="950.000" required></span>
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Tagihan bulan ke-3 <span class="required">*</span></span>
+                      <span class="input-wrap input-money"><span class="input-prefix">Rp</span><input type="text" name="BILL_AMT3" data-money data-allow-negative autocomplete="off" inputmode="numeric" placeholder="900.000" required></span>
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Tagihan bulan ke-4 <span class="required">*</span></span>
+                      <span class="input-wrap input-money"><span class="input-prefix">Rp</span><input type="text" name="BILL_AMT4" data-money data-allow-negative autocomplete="off" inputmode="numeric" placeholder="850.000" required></span>
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Tagihan bulan ke-5 <span class="required">*</span></span>
+                      <span class="input-wrap input-money"><span class="input-prefix">Rp</span><input type="text" name="BILL_AMT5" data-money data-allow-negative autocomplete="off" inputmode="numeric" placeholder="800.000" required></span>
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Tagihan bulan ke-6 <span class="required">*</span></span>
+                      <span class="input-wrap input-money"><span class="input-prefix">Rp</span><input type="text" name="BILL_AMT6" data-money data-allow-negative autocomplete="off" inputmode="numeric" placeholder="750.000" required></span>
+                    </label>
+                  </div>
+                </fieldset>
+
+                <fieldset class="form-card">
+                  <legend>
+                    <span class="legend-number">04</span>
+                    <span><strong>Riwayat pembayaran</strong><small>Nominal pembayaran per bulan (Rupiah)</small></span>
+                  </legend>
+                  <div class="field-grid field-grid-3">
+                    <label class="field">
+                      <span class="field-label">Pembayaran bulan ke-1 <span class="required">*</span></span>
+                      <span class="input-wrap input-money"><span class="input-prefix">Rp</span><input type="text" name="PAY_AMT1" data-money autocomplete="off" inputmode="numeric" placeholder="300.000" required></span>
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Pembayaran bulan ke-2 <span class="required">*</span></span>
+                      <span class="input-wrap input-money"><span class="input-prefix">Rp</span><input type="text" name="PAY_AMT2" data-money autocomplete="off" inputmode="numeric" placeholder="300.000" required></span>
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Pembayaran bulan ke-3 <span class="required">*</span></span>
+                      <span class="input-wrap input-money"><span class="input-prefix">Rp</span><input type="text" name="PAY_AMT3" data-money autocomplete="off" inputmode="numeric" placeholder="300.000" required></span>
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Pembayaran bulan ke-4 <span class="required">*</span></span>
+                      <span class="input-wrap input-money"><span class="input-prefix">Rp</span><input type="text" name="PAY_AMT4" data-money autocomplete="off" inputmode="numeric" placeholder="300.000" required></span>
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Pembayaran bulan ke-5 <span class="required">*</span></span>
+                      <span class="input-wrap input-money"><span class="input-prefix">Rp</span><input type="text" name="PAY_AMT5" data-money autocomplete="off" inputmode="numeric" placeholder="300.000" required></span>
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Pembayaran bulan ke-6 <span class="required">*</span></span>
+                      <span class="input-wrap input-money"><span class="input-prefix">Rp</span><input type="text" name="PAY_AMT6" data-money autocomplete="off" inputmode="numeric" placeholder="300.000" required></span>
+                    </label>
+                  </div>
+                </fieldset>
+              </div>
+
+              <aside class="form-aside">
+                <div class="submit-card">
+                  <div class="submit-card-head">
+                    <span class="submit-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none"><path d="M12 3v3m0 12v3M3 12h3m12 0h3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="12" r="4.2" stroke="currentColor" stroke-width="1.7"/></svg>
+                    </span>
+                    <div>
+                      <p class="eyebrow">Langkah terakhir</p>
+                      <h3>Jalankan prediksi</h3>
+                    </div>
+                  </div>
+                  <div class="rate-box">
+                    <div class="rate-box-top">
+                      <span>Kurs aktif</span>
+                      <button type="button" class="text-button text-button-small" id="refreshRateButton">Perbarui</button>
+                    </div>
+                    <strong id="formRateValue">Memuat…</strong>
+                    <span id="formRateUpdated">—</span>
+                  </div>
+                  <p class="microcopy">Nominal tidak dikonversi di browser. Backend memakai satu kurs yang sama untuk semua nominal pada satu prediksi.</p>
+                  <button class="button button-primary button-block" type="submit" id="submitButton">
+                    <span class="button-label">Prediksi Sekarang</span>
+                    <span class="spinner" aria-hidden="true"></span>
+                  </button>
+                  <button class="button button-ghost button-block button-small" type="button" id="resetFormButton">Kosongkan form</button>
+                  <p class="privacy-note">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3" stroke="currentColor" stroke-width="1.7"/><rect x="4.5" y="10" width="15" height="10.5" rx="2" stroke="currentColor" stroke-width="1.7"/></svg>
+                    Data dikirim ke API backend dan disimpan di database privat dengan RLS. Kredensial tidak pernah dimuat di frontend.
+                  </p>
+                </div>
+              </aside>
+            </div>
+          </form>
+        </section>
+
+        <!-- ============================= RIWAYAT ============================= -->
+        <section class="view" id="view-history" data-view-panel="history" aria-labelledby="historyHeading" hidden>
+          <div class="section-intro">
+            <div>
+              <span class="pill pill-light"><span class="pill-dot"></span>Audit prediksi</span>
+              <h2 id="historyHeading">Riwayat prediksi</h2>
+              <p>Setiap baris menyimpan snapshot 23 fitur dalam Rupiah, nilai TWD, kurs yang dipakai, serta probabilitas model.</p>
+            </div>
+            <button class="button button-primary button-small" type="button" data-view="predict">Prediksi Baru</button>
+          </div>
+          <section class="card table-card history-card">
+            <div class="table-wrap">
+              <table class="data-table history-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Waktu</th>
+                    <th scope="col">Limit (Rp)</th>
+                    <th scope="col">Usia</th>
+                    <th scope="col">Hasil</th>
+                    <th scope="col">P(Class 0)</th>
+                    <th scope="col">P(Class 1)</th>
+                    <th scope="col">Kurs</th>
+                  </tr>
+                </thead>
+                <tbody id="historyTableBody">
+                  <tr><td colspan="7" class="table-placeholder">Memuat riwayat…</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="pagination" id="historyPagination">
+              <span id="historyCount">—</span>
+              <div class="pagination-actions">
+                <button class="button button-ghost button-small" type="button" id="prevPageButton" disabled>Sebelumnya</button>
+                <span id="historyPageLabel">—</span>
+                <button class="button button-ghost button-small" type="button" id="nextPageButton" disabled>Berikutnya</button>
+              </div>
+            </div>
+          </section>
+        </section>
+      </main>
+
+      <footer class="app-footer">
+        <span>KreditGuard · Backpropagation Neural Network</span>
+        <span>Data kurs: <a href="https://open.er-api.com" target="_blank" rel="noopener noreferrer">open.er-api.com</a></span>
+      </footer>
+    </div>
+  </div>
+
+  <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>
