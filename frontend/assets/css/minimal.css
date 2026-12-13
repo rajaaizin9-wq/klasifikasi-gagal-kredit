@@ -259,6 +259,33 @@ a {
   font-size: 9.5px;
 }
 
+.currency-selector {
+  margin-top: 8px;
+  display: flex;
+  gap: 12px;
+  font-size: 9px;
+}
+
+.currency-option {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.currency-option input {
+  margin: 0;
+  width: auto;
+}
+
+.currency-label {
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.currency-option input:checked + .currency-label {
+  color: var(--ink);
+}
+
 .api-status {
   padding: 7px 10px;
   color: var(--muted);

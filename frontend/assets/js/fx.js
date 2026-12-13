@@ -37,6 +37,28 @@ export function convertIdrToTwd(amountIdr, idrPerTwd) {
 }
 
 /**
+ * Baca mata uang Thailand (THB) dari API open.er-api.com/v6/latest/THB.
+ * Response berisi rates.IDR = IDR per 1 THB.
+ * Konversi ke TWD: thbPerTwd = idrPerTwd / rates.IDR.
+ */
+export function parseThbRatePayload(payload) {
+  if (!payload || typeof payload !== "object") {
+    throw new FxError("Respons layanan kurs tidak valid.");
+  }
+  if (payload.result && payload.result !== "success") {
+    throw new FxError("Layanan kurs mengembalikan status gagal.");
+  }
+  const rateValue = payload.rates && payload.rates.IDR;
+  const thbPerIdr = Number(rateValue);
+  if (!Number.isFinite(thbPerIdr) || thbPerIdr <= 0) {
+    throw new FxError("Kurs IDR tidak tersedia pada respons.");
+  }
+  // 1 THB = thbPerIdr IDR
+  // 1 TWD = idrPerTwd IDR → 1 THB = thbPerIdr / idrPerTwd TWD
+  return { thbPerIdr, base: "THB", quote: "IDR" };
+}
+
+/**
  * Baca nominal Rupiah dari input teks: hanya digit, titik pemisah ribuan,
  * spasi, dan awalan "Rp" opsional. Desimal dan tanda minus ditolak kecuali
  * field mengizinkan nilai negatif (tagihan).

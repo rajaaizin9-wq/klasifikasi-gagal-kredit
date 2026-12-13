@@ -53,6 +53,7 @@ const state = {
   history: { page: 0, pageSize: 15, total: 0, items: [] },
   submitting: false,
   notifiedModelError: false,
+  currency: "idr", // "idr" = Rupiah, "twd" = Taiwan (TWD)
 };
 
 const MODEL_STORAGE_KEY = "kreditguard.model.v1";
@@ -392,10 +393,22 @@ async function loadRate({ silent = false, force = false } = {}) {
 }
 
 function renderRate(rate) {
-  const rateText = `Rp ${formatNumber(rate.idr_per_twd, 2, 4)}`;
+  const currency = state.currency;
+  let rateText, rateLabel;
+  if (currency === "twd") {
+    // Taiwan: show THB per TWD
+    const thbPerIdr = rate.thbPerIdr || 1;
+    const thbPerTwd = rate.idrPerTwd / thbPerIdr;
+    rateText = `${formatNumber(thbPerTwd, 2, 2)} THB`;
+    rateLabel = `1 TWD = ${formatNumber(thbPerTwd, 2, 2)} THB`;
+  } else {
+    // Rupiah: show IDR per TWD (default behavior)
+    rateText = `Rp ${formatNumber(rate.idr_per_twd, 2, 4)}`;
+    rateLabel = `1 TWD = Rp ${formatNumber(rate.idr_per_twd, 2, 4)}`;
+  }
   el.rateChipValue.textContent = rateText;
   el.rateChipTime.textContent = shortDate(rate.updated_at);
-  el.formRateValue.textContent = `1 TWD = ${rateText}`;
+  el.formRateValue.textContent = rateLabel;
   el.formRateUpdated.textContent = `Diperbarui ${formatDateTime(rate.updated_at)}`;
   el.sideRateValue.textContent = rateText;
   el.sideRateUpdated.textContent = formatDateTime(rate.updated_at);
@@ -416,9 +429,16 @@ function renderRate(rate) {
 }
 
 function renderRateUnavailable() {
+  const currency = state.currency;
+  let unavailableText;
+  if (currency === "twd") {
+    unavailableText = "Kurs THB tidak tersedia";
+  } else {
+    unavailableText = "Kurs tidak tersedia";
+  }
   el.rateChipValue.textContent = "Tidak tersedia";
   el.rateChipTime.textContent = "";
-  el.formRateValue.textContent = "Kurs tidak tersedia";
+  el.formRateValue.textContent = unavailableText;
   el.formRateUpdated.textContent = "Klasifikasi ditolak hingga kurs valid diperoleh.";
   el.sideRateValue.textContent = "—";
   el.sideRateUpdated.textContent = "—";
@@ -675,6 +695,13 @@ function bindForm() {
     el.refreshRateButton.disabled = false;
     el.refreshRateButton.textContent = original;
     if (rate) showToast("Kurs terbaru berhasil dimuat.", "success", 2600);
+  });
+  // Handle currency selector change
+  document.querySelectorAll('input[name="currency"]').forEach((input) => {
+    input.addEventListener("change", async () => {
+      state.currency = input.value;
+      await loadRate({ silent: true });
+    });
   });
 }
 
