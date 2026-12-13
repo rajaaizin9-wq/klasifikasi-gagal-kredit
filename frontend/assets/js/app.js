@@ -531,13 +531,13 @@ function renderDashboard() {
 
 function renderDonut(total, class0) {
   if (!total) {
-    el.donutChart.style.background = "conic-gradient(#e4e7ec 0 100%)";
+    el.donutChart.style.background = "conic-gradient(#e4e4e7 0 100%)";
     el.donutChart.setAttribute("aria-label", "Belum ada data prediksi");
     return;
   }
   const safeDeg = (class0 / total) * 360;
   el.donutChart.style.background =
-    `conic-gradient(#0f9f6e 0deg ${safeDeg}deg, #d92d20 ${safeDeg}deg 360deg)`;
+    `conic-gradient(#16a34a 0deg ${safeDeg}deg, #dc2626 ${safeDeg}deg 360deg)`;
   el.donutChart.setAttribute(
     "aria-label",
     `${class0} prediksi tidak gagal bayar dan ${total - class0} prediksi gagal bayar dari ${total} total prediksi.`
@@ -976,8 +976,10 @@ function renderResult(result) {
     ? `Rp ${formatNumber(result.exchange_rate.idr_per_twd, 2, 4)} / TWD`
     : "—";
   const resultModel = result.model || {};
-  el.resultModel.textContent = resultModel.label || resultModel.id || "—";
-  el.resultModel.title = resultModel.file || "";
+  el.resultModel.textContent = modelLabel(result);
+  el.resultModel.title = [resultModel.label, resultModel.file]
+    .filter(Boolean)
+    .join(" · ");
   el.resultId.textContent = result.id || "Tidak tersimpan";
   el.resultId.title = result.id || "";
   el.resultSaved.textContent = result.persistence && result.persistence.saved
