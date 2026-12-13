@@ -37,25 +37,75 @@ export function convertIdrToTwd(amountIdr, idrPerTwd) {
 }
 
 /**
- * Baca mata uang Thailand (THB) dari API open.er-api.com/v6/latest/THB.
- * Response berisi rates.IDR = IDR per 1 THB.
- * Konversi ke TWD: thbPerTwd = idrPerTwd / rates.IDR.
+ * Konversi nominal TWD ke IDR (dibulatkan ke bilangan bulat Rupiah).
  */
-export function parseThbRatePayload(payload) {
-  if (!payload || typeof payload !== "object") {
-    throw new FxError("Respons layanan kurs tidak valid.");
+export function convertTwdToIdr(amountTwd, idrPerTwd) {
+  const rate = Number(idrPerTwd);
+  const amount = Number(amountTwd);
+  if (!Number.isFinite(rate) || rate <= 0) throw new FxError("Kurs TWD-IDR tidak valid.");
+  if (!Number.isFinite(amount)) throw new FxError("Nominal tidak valid.");
+  const result = Math.round(amount * rate);
+  return Object.is(result, -0) ? 0 : result;
+}
+
+/**
+ * Baca nominal Dolar Taiwan (TWD / NT$) dari input teks.
+ * Mendukung pemisah ribuan (titik pada format id-ID) dan desimal (koma atau titik).
+ */
+export function parseTwdInput(value, { allowNegative = false } = {}) {
+  if (value == null) return null;
+  const raw = String(value).trim();
+  if (!raw) return null;
+
+  const negative = raw.startsWith("-") || raw.startsWith("−");
+  if (negative && !allowNegative) return null;
+
+  let body = negative ? raw.slice(1).trim() : raw;
+  body = body.replace(/^(?:nt\$|twd)\s*/i, "").replace(/\s+/g, "");
+  if (!body) return null;
+
+  let normalized;
+  if (body.includes(",")) {
+    // Format Indonesia: titik sebagai pemisah ribuan, koma sebagai desimal.
+    const parts = body.split(",");
+    if (parts.length !== 2) return null;
+    const intPart = parts[0].replace(/\./g, "");
+    const fracPart = parts[1];
+    if (!/^\d+$/.test(intPart) || !/^\d+$/.test(fracPart)) return null;
+    normalized = `${intPart}.${fracPart}`;
+  } else if (body.includes(".")) {
+    const parts = body.split(".");
+    if (parts.length === 2 && parts[1].length > 0 && parts[1].length <= 2 && /^\d+$/.test(parts[0]) && /^\d+$/.test(parts[1])) {
+      // Satu titik dengan 1–2 digit di belakangnya diperlakukan sebagai desimal (mis. 1000.50).
+      normalized = body;
+    } else {
+      // Pemisah ribuan (mis. 10.000 atau 1.000.000).
+      if (!parts.every((p, idx) => /^\d+$/.test(p) && (idx === 0 || p.length === 3))) {
+        return null;
+      }
+      normalized = parts.join("");
+    }
+  } else {
+    if (!/^\d+$/.test(body)) return null;
+    normalized = body;
   }
-  if (payload.result && payload.result !== "success") {
-    throw new FxError("Layanan kurs mengembalikan status gagal.");
+
+  const number = Number(normalized);
+  if (!Number.isFinite(number) || number > MAX_RUPIAH) return null;
+  const signed = negative && number !== 0 ? -number : number;
+  if (Number.isInteger(signed)) return signed;
+  const rounded = roundTwd(signed);
+  return Object.is(rounded, -0) ? 0 : rounded;
+}
+
+/**
+ * Baca nominal input sesuai mata uang aktif ("idr" atau "twd").
+ */
+export function parseAmountInput(value, { currency = "idr", allowNegative = false } = {}) {
+  if (currency === "twd") {
+    return parseTwdInput(value, { allowNegative });
   }
-  const rateValue = payload.rates && payload.rates.IDR;
-  const thbPerIdr = Number(rateValue);
-  if (!Number.isFinite(thbPerIdr) || thbPerIdr <= 0) {
-    throw new FxError("Kurs IDR tidak tersedia pada respons.");
-  }
-  // 1 THB = thbPerIdr IDR
-  // 1 TWD = idrPerTwd IDR → 1 THB = thbPerIdr / idrPerTwd TWD
-  return { thbPerIdr, base: "THB", quote: "IDR" };
+  return parseRupiahInput(value, { allowNegative });
 }
 
 /**

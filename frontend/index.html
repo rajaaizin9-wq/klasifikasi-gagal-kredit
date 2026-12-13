@@ -89,14 +89,14 @@
             <span class="rate-chip-label">TWD / IDR</span>
             <strong id="rateChipValue">Memuat…</strong>
             <span id="rateChipTime" class="rate-chip-time"></span>
-            <div class="currency-selector">
+            <div class="currency-selector" role="radiogroup" aria-label="Mata uang input">
               <label class="currency-option">
                 <input type="radio" name="currency" value="idr" id="currencyIdr" checked>
-                <span class="currency-label">Rupiah</span>
+                <span class="currency-label">IDR (Rp)</span>
               </label>
               <label class="currency-option">
                 <input type="radio" name="currency" value="twd" id="currencyTwd">
-                <span class="currency-label">Taiwan</span>
+                <span class="currency-label">TWD (NT$)</span>
               </label>
             </div>
           </div>
@@ -199,7 +199,7 @@
                   <thead>
                     <tr>
                       <th scope="col">Waktu</th>
-                      <th scope="col">Limit (Rp)</th>
+                      <th scope="col">Limit</th>
                       <th scope="col">Usia</th>
                       <th scope="col">Hasil</th>
                       <th scope="col">P(Class 1)</th>
@@ -259,7 +259,7 @@
             <div>
               <span class="pill pill-light"><span class="pill-dot"></span>23 fitur input</span>
               <h2 id="predictHeading">Klasifikasi risiko gagal bayar</h2>
-              <p>Isi seluruh data nasabah. Nominal menggunakan Rupiah; konversi ke TWD dilakukan satu kali di browser dengan kurs terbaru yang tervalidasi.</p>
+              <p id="predictIntroText">Isi seluruh data nasabah. Nominal menggunakan Rupiah; konversi ke TWD dilakukan satu kali di browser dengan kurs terbaru yang tervalidasi.</p>
             </div>
             <div class="example-actions">
               <button class="button button-ghost button-small" type="button" id="fillSafeExampleButton">
@@ -346,7 +346,7 @@
                         <span class="input-prefix">Rp</span>
                         <input type="text" name="LIMIT_BAL" data-money autocomplete="off" inputmode="numeric" placeholder="5.000.000" required>
                       </span>
-                      <span class="field-hint">Nominal Rupiah, tanpa desimal.</span>
+                      <span class="field-hint" id="limitHint">Nominal Rupiah, tanpa desimal.</span>
                     </label>
                     <label class="field">
                       <span class="field-label">Jenis kelamin <span class="required">*</span></span>
@@ -497,7 +497,7 @@
                 <fieldset class="form-card">
                   <legend>
                     <span class="legend-number">03</span>
-                    <span><strong>Riwayat tagihan</strong><small>Nominal tagihan per bulan (Rupiah)</small></span>
+                    <span><strong>Riwayat tagihan</strong><small id="billLegendNote">Nominal tagihan per bulan (Rupiah)</small></span>
                   </legend>
                   <p class="field-group-note">Nilai tagihan boleh negatif bila terdapat saldo kredit, sesuai karakteristik dataset.</p>
                   <div class="field-grid field-grid-3">
@@ -531,7 +531,7 @@
                 <fieldset class="form-card">
                   <legend>
                     <span class="legend-number">04</span>
-                    <span><strong>Riwayat pembayaran</strong><small>Nominal pembayaran per bulan (Rupiah)</small></span>
+                    <span><strong>Riwayat pembayaran</strong><small id="payLegendNote">Nominal pembayaran per bulan (Rupiah)</small></span>
                   </legend>
                   <div class="field-grid field-grid-3">
                     <label class="field">
@@ -581,7 +581,7 @@
                     <strong id="formRateValue">Memuat…</strong>
                     <span id="formRateUpdated">—</span>
                   </div>
-                  <p class="microcopy">Nominal dikonversi di browser dengan satu kurs yang sama untuk semua field pada satu klasifikasi.</p>
+                  <p class="microcopy" id="formRateMicrocopy">Nominal dikonversi di browser dengan satu kurs yang sama untuk semua field pada satu klasifikasi.</p>
                   <button class="button button-primary button-block" type="submit" id="submitButton">
                     <span class="button-label">Klasifikasi Sekarang</span>
                     <span class="spinner" aria-hidden="true"></span>

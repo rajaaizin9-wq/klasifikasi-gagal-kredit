@@ -281,12 +281,13 @@ export class Predictor {
     return extractProbabilities(tensor.data);
   }
 
-  async predict(values, rate, modelId) {
+  async predict(values, rate, modelId, { currency = "idr" } = {}) {
     if (!this.ready) {
       throw new Error(this.error || "Model ONNX belum siap.");
     }
     const model = pickModel(this.models, modelId);
-    const { row, converted } = buildModelInput(values, rate.idr_per_twd);
+    const divisor = currency === "twd" ? 1 : rate && rate.idr_per_twd;
+    const { row, converted } = buildModelInput(values, divisor);
     const transformed = await this._transform(row);
     const result = await this._inferModel(model, transformed);
     return {

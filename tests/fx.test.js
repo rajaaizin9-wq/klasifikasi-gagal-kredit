@@ -5,10 +5,13 @@ import {
   FxError,
   RateService,
   convertIdrToTwd,
+  convertTwdToIdr,
   isRateFresh,
   isRateUsable,
+  parseAmountInput,
   parseRatePayload,
   parseRupiahInput,
+  parseTwdInput,
   roundTwd,
 } from "../frontend/assets/js/fx.js";
 
@@ -189,4 +192,28 @@ test("RateService gagal keras tanpa fallback", async () => {
     fetchImpl: async () => ({ ok: false, status: 503 }),
   });
   await assert.rejects(() => service.getRate(), /HTTP 503/);
+});
+
+test("parseTwdInput menerima format TWD dengan ribuan dan desimal", () => {
+  assert.equal(parseTwdInput("NT$ 40.000"), 40_000);
+  assert.equal(parseTwdInput("TWD 1.250,50"), 1250.5);
+  assert.equal(parseTwdInput("1250.75"), 1250.75);
+  assert.equal(parseTwdInput("1.000.000"), 1_000_000);
+  assert.equal(parseTwdInput("0"), 0);
+  assert.equal(parseTwdInput(""), null);
+  assert.equal(parseTwdInput("abc"), null);
+  assert.equal(parseTwdInput("-500"), null);
+  assert.equal(parseTwdInput("-500,25", { allowNegative: true }), -500.25);
+});
+
+test("parseAmountInput memilih parser sesuai mata uang", () => {
+  assert.equal(parseAmountInput("Rp 10.000", { currency: "idr" }), 10_000);
+  assert.equal(parseAmountInput("10,5", { currency: "idr" }), null);
+  assert.equal(parseAmountInput("NT$ 10,5", { currency: "twd" }), 10.5);
+});
+
+test("convertTwdToIdr mengonversi TWD ke bilangan bulat Rupiah", () => {
+  assert.equal(convertTwdToIdr(20, 500), 10_000);
+  assert.equal(convertTwdToIdr(10.5, 501), 5_261);
+  assert.throws(() => convertTwdToIdr(20, 0), FxError);
 });

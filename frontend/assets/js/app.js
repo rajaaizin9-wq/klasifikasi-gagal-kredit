@@ -21,9 +21,11 @@ import {
 import { Predictor } from "./inference.js";
 import {
   RateService,
+  convertIdrToTwd,
+  convertTwdToIdr,
   isRateFresh,
   isRateUsable,
-  parseRupiahInput,
+  parseAmountInput,
 } from "./fx.js";
 import { HistoryStore, createHistoryId } from "./history.js";
 
@@ -57,6 +59,7 @@ const state = {
 };
 
 const MODEL_STORAGE_KEY = "kreditguard.model.v1";
+const CURRENCY_STORAGE_KEY = "kreditguard.currency.v1";
 
 const el = {};
 const $ = (id) => document.getElementById(id);
@@ -71,6 +74,8 @@ function init() {
   bindForm();
   bindModelPicker();
   bindActions();
+
+  setCurrency(readStoredCurrency(), { convertInputs: false });
 
   const initialView = VIEW_META[location.hash.replace("#", "")]
     ? location.hash.replace("#", "")
@@ -99,7 +104,9 @@ function cacheElements() {
     "historyTableBody", "historyCount", "historyPageLabel", "prevPageButton",
     "nextPageButton", "predictionForm", "formError", "submitButton", "resetFormButton",
     "fillSafeExampleButton", "fillRiskExampleButton", "refreshRateButton",
-    "formRateValue", "formRateUpdated", "modelOptions", "modelPickerCount",
+    "formRateValue", "formRateUpdated", "formRateMicrocopy",
+    "predictIntroText", "limitHint", "billLegendNote", "payLegendNote",
+    "modelOptions", "modelPickerCount",
     "chartDialog", "chartCloseButton", "chartDialogImage", "chartDialogTitle",
     "chartDialogCaption", "resultModel",
     "resultPanel", "resultBadge", "resultTitle", "resultSubtitle", "resultClassCard",
@@ -393,23 +400,20 @@ async function loadRate({ silent = false, force = false } = {}) {
 }
 
 function renderRate(rate) {
-  const currency = state.currency;
-  let rateText, rateLabel;
-  if (currency === "twd") {
-    // Taiwan: show THB per TWD
-    const thbPerIdr = rate.thbPerIdr || 1;
-    const thbPerTwd = rate.idrPerTwd / thbPerIdr;
-    rateText = `${formatNumber(thbPerTwd, 2, 2)} THB`;
-    rateLabel = `1 TWD = ${formatNumber(thbPerTwd, 2, 2)} THB`;
-  } else {
-    // Rupiah: show IDR per TWD (default behavior)
-    rateText = `Rp ${formatNumber(rate.idr_per_twd, 2, 4)}`;
-    rateLabel = `1 TWD = Rp ${formatNumber(rate.idr_per_twd, 2, 4)}`;
+  if (!rate) {
+    renderRateUnavailable();
+    return;
   }
+  const rateText = `Rp ${formatNumber(rate.idr_per_twd, 2, 4)}`;
   el.rateChipValue.textContent = rateText;
   el.rateChipTime.textContent = shortDate(rate.updated_at);
-  el.formRateValue.textContent = rateLabel;
-  el.formRateUpdated.textContent = `Diperbarui ${formatDateTime(rate.updated_at)}`;
+  if (state.currency === "twd") {
+    el.formRateValue.textContent = "Input langsung TWD (NT$)";
+    el.formRateUpdated.textContent = `Referensi: 1 TWD = ${rateText}`;
+  } else {
+    el.formRateValue.textContent = `1 TWD = ${rateText}`;
+    el.formRateUpdated.textContent = `Diperbarui ${formatDateTime(rate.updated_at)}`;
+  }
   el.sideRateValue.textContent = rateText;
   el.sideRateUpdated.textContent = formatDateTime(rate.updated_at);
   el.sideRateFetched.textContent = formatDateTime(rate.fetched_at);
@@ -429,17 +433,15 @@ function renderRate(rate) {
 }
 
 function renderRateUnavailable() {
-  const currency = state.currency;
-  let unavailableText;
-  if (currency === "twd") {
-    unavailableText = "Kurs THB tidak tersedia";
-  } else {
-    unavailableText = "Kurs tidak tersedia";
-  }
   el.rateChipValue.textContent = "Tidak tersedia";
   el.rateChipTime.textContent = "";
-  el.formRateValue.textContent = unavailableText;
-  el.formRateUpdated.textContent = "Klasifikasi ditolak hingga kurs valid diperoleh.";
+  if (state.currency === "twd") {
+    el.formRateValue.textContent = "Input langsung TWD (NT$)";
+    el.formRateUpdated.textContent = "Kurs referensi offline; klasifikasi TWD tetap dapat dijalankan.";
+  } else {
+    el.formRateValue.textContent = "Kurs tidak tersedia";
+    el.formRateUpdated.textContent = "Klasifikasi ditolak hingga kurs valid diperoleh.";
+  }
   el.sideRateValue.textContent = "—";
   el.sideRateUpdated.textContent = "—";
   el.sideRateFetched.textContent = "—";
@@ -576,7 +578,7 @@ function renderRecent(items) {
     const input = item.input || {};
     const tr = document.createElement("tr");
     tr.appendChild(cell(formatDateTime(item.predicted_at), "Waktu"));
-    tr.appendChild(cell(formatRupiah(input.LIMIT_BAL), "Limit (Rp)", "mono"));
+    tr.appendChild(cell(formatAmount(input.LIMIT_BAL, item.input_currency || "idr"), "Limit", "mono"));
     tr.appendChild(cell(input.AGE == null ? "—" : `${input.AGE} th`, "Usia"));
     const resultCell = document.createElement("td");
     resultCell.dataset.label = "Hasil";
@@ -607,7 +609,7 @@ function renderHistory() {
       const input = item.input || {};
       const tr = document.createElement("tr");
       tr.appendChild(cell(formatDateTime(item.predicted_at), "Waktu"));
-      tr.appendChild(cell(formatRupiah(input.LIMIT_BAL), "Limit (Rp)", "mono"));
+      tr.appendChild(cell(formatAmount(input.LIMIT_BAL, item.input_currency || "idr"), "Limit", "mono"));
       tr.appendChild(cell(input.AGE == null ? "—" : `${input.AGE} th`, "Usia"));
       const resultCell = document.createElement("td");
       resultCell.dataset.label = "Hasil";
@@ -620,7 +622,9 @@ function renderHistory() {
         cell(
           item.exchange_rate && item.exchange_rate.idr_per_twd != null
             ? `Rp ${formatNumber(item.exchange_rate.idr_per_twd, 2, 4)}`
-            : "—",
+            : item.input_currency === "twd"
+              ? "TWD langsung"
+              : "—",
           "Kurs",
           "mono"
         )
@@ -698,25 +702,122 @@ function bindForm() {
   });
   // Handle currency selector change
   document.querySelectorAll('input[name="currency"]').forEach((input) => {
-    input.addEventListener("change", async () => {
-      state.currency = input.value;
-      // Fetch THB rate when switching to Taiwan mode
-      if (state.currency === "twd") {
-        try {
-          const thbResponse = await fetch("https://open.er-api.com/v6/latest/THB");
-          const thbData = await thbResponse.json();
-          if (thbData && thbData.rates && thbData.rates.IDR) {
-            // Simpan THB rate info ke rate object
-            rate.thbPerIdr = thbData.rates.IDR;
-          }
-        } catch (e) {
-          // Jika gagal, fallback ke Rupiah
-          state.currency = "idr";
-        }
-      }
-      await loadRate({ silent: true });
+    input.addEventListener("change", () => {
+      if (!input.checked) return;
+      setCurrency(input.value, { convertInputs: true });
+      showToast(
+        state.currency === "twd"
+          ? "Mata uang input diubah ke Taiwan (TWD / NT$)."
+          : "Mata uang input diubah ke Rupiah (IDR).",
+        "info",
+        2400
+      );
     });
   });
+}
+
+function readStoredCurrency() {
+  try {
+    const stored = window.localStorage.getItem(CURRENCY_STORAGE_KEY);
+    return stored === "twd" ? "twd" : "idr";
+  } catch {
+    return "idr";
+  }
+}
+
+function writeStoredCurrency(currency) {
+  try {
+    window.localStorage.setItem(CURRENCY_STORAGE_KEY, currency);
+  } catch {
+    /* abaikan bila storage penuh / mode privat */
+  }
+}
+
+function currencyPlaceholder(name, currency) {
+  if (currency === "twd") {
+    if (name === "LIMIT_BAL") return "10.000";
+    if (name.startsWith("BILL_AMT")) return "2.000";
+    if (name.startsWith("PAY_AMT")) return "600";
+    return "0";
+  }
+  if (name === "LIMIT_BAL") return "5.000.000";
+  if (name === "BILL_AMT1") return "1.000.000";
+  if (name === "BILL_AMT2") return "950.000";
+  if (name === "BILL_AMT3") return "900.000";
+  if (name === "BILL_AMT4") return "850.000";
+  if (name === "BILL_AMT5") return "800.000";
+  if (name === "BILL_AMT6") return "750.000";
+  return "300.000";
+}
+
+function setCurrency(nextCurrency, { convertInputs = true } = {}) {
+  const previous = state.currency;
+  const currency = nextCurrency === "twd" ? "twd" : "idr";
+  state.currency = currency;
+  writeStoredCurrency(currency);
+
+  document.querySelectorAll('input[name="currency"]').forEach((radio) => {
+    radio.checked = radio.value === currency;
+  });
+
+  const isTwd = currency === "twd";
+  const prefixText = isTwd ? "NT$" : "Rp";
+  const maxDigits = isTwd ? 2 : 0;
+  const idrPerTwd = state.rate && Number(state.rate.idr_per_twd) > 0 ? Number(state.rate.idr_per_twd) : null;
+
+  document.querySelectorAll("input[data-money]").forEach((input) => {
+    const allowNegative = input.hasAttribute("data-allow-negative");
+    const wrap = input.closest(".input-money");
+    const prefix = wrap && wrap.querySelector(".input-prefix");
+    if (prefix) prefix.textContent = prefixText;
+
+    input.inputMode = isTwd ? "decimal" : "numeric";
+    input.placeholder = currencyPlaceholder(input.name, currency);
+    input.setCustomValidity("");
+
+    if (convertInputs && previous !== currency && input.value.trim()) {
+      const parsed = parseAmountInput(input.value, { currency: previous, allowNegative });
+      if (parsed !== null) {
+        if (idrPerTwd) {
+          const converted = isTwd
+            ? convertIdrToTwd(parsed, idrPerTwd)
+            : convertTwdToIdr(parsed, idrPerTwd);
+          input.value = formatNumber(converted, 0, maxDigits);
+        } else {
+          input.value = formatNumber(parsed, 0, maxDigits);
+        }
+      }
+    }
+  });
+
+  if (el.predictIntroText) {
+    el.predictIntroText.textContent = isTwd
+      ? "Isi seluruh data nasabah. Nominal menggunakan Dolar Taiwan (TWD / NT$) dan langsung dipakai oleh model BPNN tanpa konversi kurs."
+      : "Isi seluruh data nasabah. Nominal menggunakan Rupiah; konversi ke TWD dilakukan satu kali di browser dengan kurs terbaru yang tervalidasi.";
+  }
+  if (el.limitHint) {
+    el.limitHint.textContent = isTwd
+      ? "Nominal Dolar Taiwan (TWD / NT$), maks. 2 desimal."
+      : "Nominal Rupiah, tanpa desimal.";
+  }
+  if (el.billLegendNote) {
+    el.billLegendNote.textContent = isTwd
+      ? "Nominal tagihan per bulan (TWD / NT$)"
+      : "Nominal tagihan per bulan (Rupiah)";
+  }
+  if (el.payLegendNote) {
+    el.payLegendNote.textContent = isTwd
+      ? "Nominal pembayaran per bulan (TWD / NT$)"
+      : "Nominal pembayaran per bulan (Rupiah)";
+  }
+  if (el.formRateMicrocopy) {
+    el.formRateMicrocopy.textContent = isTwd
+      ? "Nominal TWD langsung dimasukkan ke preprocessing model BPNN tanpa konversi kurs."
+      : "Nominal dikonversi di browser dengan satu kurs yang sama untuk semua field pada satu klasifikasi.";
+  }
+
+  if (state.rate) renderRate(state.rate);
+  else renderRateUnavailable();
 }
 
 function bindActions() {
@@ -739,14 +840,22 @@ function bindMoneyInputs() {
   document.querySelectorAll("input[data-money]").forEach((input) => {
     const allowNegative = input.hasAttribute("data-allow-negative");
     input.addEventListener("focus", () => {
-      const parsed = parseRupiahInput(input.value, { allowNegative });
+      const parsed = parseAmountInput(input.value, {
+        currency: state.currency,
+        allowNegative,
+      });
       if (parsed !== null) {
         input.value = parsed < 0 ? `-${Math.abs(parsed)}` : String(parsed);
       }
     });
     input.addEventListener("blur", () => {
-      const parsed = parseRupiahInput(input.value, { allowNegative });
-      if (parsed !== null) input.value = formatNumber(parsed, 0);
+      const parsed = parseAmountInput(input.value, {
+        currency: state.currency,
+        allowNegative,
+      });
+      if (parsed !== null) {
+        input.value = formatNumber(parsed, 0, state.currency === "twd" ? 2 : 0);
+      }
     });
     input.addEventListener("input", () => input.setCustomValidity(""));
   });
@@ -770,14 +879,18 @@ function collectPayload() {
       return;
     }
     if (MONEY_FIELDS.has(name)) {
-      const parsed = parseRupiahInput(field.value, {
+      const parsed = parseAmountInput(field.value, {
+        currency: state.currency,
         allowNegative: BILL_FIELD_SET.has(name),
       });
       if (parsed === null) {
+        const currencyName = state.currency === "twd" ? "TWD" : "Rupiah";
         field.setCustomValidity(
           BILL_FIELD_SET.has(name)
-            ? "Masukkan nominal Rupiah yang valid."
-            : "Nominal Rupiah harus bilangan bulat dan tidak negatif."
+            ? `Masukkan nominal ${currencyName} yang valid.`
+            : state.currency === "twd"
+              ? "Nominal TWD tidak boleh negatif."
+              : "Nominal Rupiah harus bilangan bulat dan tidak negatif."
         );
         firstInvalid = firstInvalid || field;
       } else {
@@ -836,20 +949,25 @@ async function handleSubmit(event) {
       );
     }
 
+    const inputCurrency = state.currency;
     let rate = state.rate;
-    if (!rate || !isRateFresh(rate, {
-      cacheTtlSeconds: CONFIG.FX_CACHE_TTL_SECONDS,
-      maxAgeHours: CONFIG.FX_MAX_AGE_HOURS,
-    })) {
-      rate = await loadRate({ silent: true });
-    }
-    if (!rate) {
-      throw new Error(
-        "Kurs TWD-IDR tidak tersedia atau kedaluwarsa. Klasifikasi dihentikan."
-      );
+    if (inputCurrency === "idr") {
+      if (!rate || !isRateFresh(rate, {
+        cacheTtlSeconds: CONFIG.FX_CACHE_TTL_SECONDS,
+        maxAgeHours: CONFIG.FX_MAX_AGE_HOURS,
+      })) {
+        rate = await loadRate({ silent: true });
+      }
+      if (!rate) {
+        throw new Error(
+          "Kurs TWD-IDR tidak tersedia atau kedaluwarsa. Klasifikasi dihentikan."
+        );
+      }
     }
 
-    const result = await predictor.predict(payload, rate, state.modelId);
+    const result = await predictor.predict(payload, rate, state.modelId, {
+      currency: inputCurrency,
+    });
     const predictedAt = new Date().toISOString();
     const record = {
       id: createHistoryId(),
@@ -862,17 +980,20 @@ async function handleSubmit(event) {
       probability_class_0: result.probability0,
       probability_class_1: result.probability1,
       threshold: THRESHOLD,
+      input_currency: inputCurrency,
       input: payload,
       converted_amounts_twd: result.converted,
-      exchange_rate: {
-        base: rate.base,
-        quote: rate.quote,
-        idr_per_twd: rate.idr_per_twd,
-        updated_at: rate.updated_at,
-        fetched_at: rate.fetched_at,
-        source: rate.source,
-        provider: rate.provider,
-      },
+      exchange_rate: rate
+        ? {
+            base: rate.base,
+            quote: rate.quote,
+            idr_per_twd: rate.idr_per_twd,
+            updated_at: rate.updated_at,
+            fetched_at: rate.fetched_at,
+            source: rate.source,
+            provider: rate.provider,
+          }
+        : null,
       model: {
         id: result.model && result.model.id,
         label: result.model && result.model.label,
@@ -964,13 +1085,68 @@ const EXAMPLE_PRESETS = {
   },
 };
 
+const EXAMPLE_PRESETS_TWD = {
+  safe: {
+    LIMIT_BAL: 40_000,
+    SEX: "1",
+    EDUCATION: "2",
+    MARRIAGE: "2",
+    AGE: "35",
+    PAY_0: "-1",
+    PAY_2: "-1",
+    PAY_3: "-1",
+    PAY_4: "-1",
+    PAY_5: "-1",
+    PAY_6: "-1",
+    BILL_AMT1: 1_000,
+    BILL_AMT2: 1_000,
+    BILL_AMT3: 1_000,
+    BILL_AMT4: 1_000,
+    BILL_AMT5: 1_000,
+    BILL_AMT6: 1_000,
+    PAY_AMT1: 1_000,
+    PAY_AMT2: 1_000,
+    PAY_AMT3: 1_000,
+    PAY_AMT4: 1_000,
+    PAY_AMT5: 1_000,
+    PAY_AMT6: 1_000,
+  },
+  risk: {
+    LIMIT_BAL: 2_000,
+    SEX: "2",
+    EDUCATION: "3",
+    MARRIAGE: "1",
+    AGE: "29",
+    PAY_0: "3",
+    PAY_2: "2",
+    PAY_3: "3",
+    PAY_4: "2",
+    PAY_5: "1",
+    PAY_6: "0",
+    BILL_AMT1: 2_400,
+    BILL_AMT2: 2_400,
+    BILL_AMT3: 2_400,
+    BILL_AMT4: 2_400,
+    BILL_AMT5: 2_400,
+    BILL_AMT6: 2_400,
+    PAY_AMT1: 0,
+    PAY_AMT2: 0,
+    PAY_AMT3: 0,
+    PAY_AMT4: 0,
+    PAY_AMT5: 0,
+    PAY_AMT6: 0,
+  },
+};
+
 function fillExample(kind) {
-  const example = EXAMPLE_PRESETS[kind];
+  const presets = state.currency === "twd" ? EXAMPLE_PRESETS_TWD : EXAMPLE_PRESETS;
+  const example = presets[kind];
   if (!example) return;
+  const maxDigits = state.currency === "twd" ? 2 : 0;
   Object.entries(example).forEach(([name, value]) => {
     const field = el.predictionForm.elements.namedItem(name);
     if (!field) return;
-    field.value = MONEY_FIELDS.has(name) ? formatNumber(Number(value), 0) : String(value);
+    field.value = MONEY_FIELDS.has(name) ? formatNumber(Number(value), 0, maxDigits) : String(value);
     field.setCustomValidity("");
   });
   el.formError.hidden = true;
@@ -1011,9 +1187,15 @@ function renderResult(result) {
     : `Model mengestimasi probabilitas tidak gagal bayar sebesar ${formatPercent(p0)}. Hasil ini tetap merupakan estimasi model, bukan jaminan.`;
 
   el.resultTime.textContent = formatDateTime(result.predicted_at);
-  el.resultRate.textContent = result.exchange_rate
-    ? `Rp ${formatNumber(result.exchange_rate.idr_per_twd, 2, 4)} / TWD`
-    : "—";
+  if (result.input_currency === "twd") {
+    el.resultRate.textContent = result.exchange_rate
+      ? `Input TWD langsung (ref: Rp ${formatNumber(result.exchange_rate.idr_per_twd, 2, 4)} / TWD)`
+      : "Input TWD langsung (tanpa konversi)";
+  } else {
+    el.resultRate.textContent = result.exchange_rate
+      ? `Rp ${formatNumber(result.exchange_rate.idr_per_twd, 2, 4)} / TWD`
+      : "—";
+  }
   const resultModel = result.model || {};
   el.resultModel.textContent = modelLabel(result);
   el.resultModel.title = [resultModel.label, resultModel.file]
@@ -1038,8 +1220,9 @@ function renderResult(result) {
 }
 
 function renderResultSummary(result) {
-  const idr = (result.input && result.input) || {};
+  const rawInput = result.input || {};
   const twd = result.converted_amounts_twd || {};
+  const isTwd = result.input_currency === "twd";
   el.resultInputSummary.replaceChildren();
 
   FEATURE_ORDER.forEach((name) => {
@@ -1050,11 +1233,16 @@ function renderResultSummary(result) {
     const value = document.createElement("strong");
     if (MONEY_FIELDS.has(name)) {
       const twdValue = twd[name];
-      value.textContent =
-        `${formatRupiah(idr[name])} → ` +
-        (twdValue == null ? "—" : `${formatNumber(twdValue, 2, 2)} TWD`);
+      if (isTwd) {
+        value.textContent =
+          twdValue == null ? formatTwd(rawInput[name]) : `${formatNumber(twdValue, 0, 2)} TWD (input langsung)`;
+      } else {
+        value.textContent =
+          `${formatRupiah(rawInput[name])} → ` +
+          (twdValue == null ? "—" : `${formatNumber(twdValue, 2, 2)} TWD`);
+      }
     } else {
-      value.textContent = describeFeature(name, idr[name]);
+      value.textContent = describeFeature(name, rawInput[name]);
     }
     item.append(label, value);
     el.resultInputSummary.appendChild(item);
@@ -1104,6 +1292,17 @@ function formatRupiah(value) {
   if (!Number.isFinite(number)) return "—";
   const sign = number < 0 ? "−" : "";
   return `${sign}Rp ${formatNumber(Math.abs(number), 0, 0)}`;
+}
+
+function formatTwd(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return "—";
+  const sign = number < 0 ? "−" : "";
+  return `${sign}NT$ ${formatNumber(Math.abs(number), 0, 2)}`;
+}
+
+function formatAmount(value, currency = "idr") {
+  return currency === "twd" ? formatTwd(value) : formatRupiah(value);
 }
 
 function formatPercent(value) {
