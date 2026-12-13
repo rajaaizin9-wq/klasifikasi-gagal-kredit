@@ -700,6 +700,20 @@ function bindForm() {
   document.querySelectorAll('input[name="currency"]').forEach((input) => {
     input.addEventListener("change", async () => {
       state.currency = input.value;
+      // Fetch THB rate when switching to Taiwan mode
+      if (state.currency === "twd") {
+        try {
+          const thbResponse = await fetch("https://open.er-api.com/v6/latest/THB");
+          const thbData = await thbResponse.json();
+          if (thbData && thbData.rates && thbData.rates.IDR) {
+            // Simpan THB rate info ke rate object
+            rate.thbPerIdr = thbData.rates.IDR;
+          }
+        } catch (e) {
+          // Jika gagal, fallback ke Rupiah
+          state.currency = "idr";
+        }
+      }
       await loadRate({ silent: true });
     });
   });
