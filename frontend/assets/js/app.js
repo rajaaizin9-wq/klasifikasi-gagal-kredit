@@ -46,12 +46,16 @@ const state = {
   view: "dashboard",
   rate: null,
   meta: null,
+  models: [],
+  modelId: null,
   modelState: "idle",
   modelError: null,
   history: { page: 0, pageSize: 15, total: 0, items: [] },
   submitting: false,
   notifiedModelError: false,
 };
+
+const MODEL_STORAGE_KEY = "kreditguard.model.v1";
 
 const el = {};
 const $ = (id) => document.getElementById(id);
@@ -64,6 +68,7 @@ function init() {
   bindMenu();
   bindMoneyInputs();
   bindForm();
+  bindModelPicker();
   bindActions();
 
   const initialView = VIEW_META[location.hash.replace("#", "")]
@@ -93,7 +98,9 @@ function cacheElements() {
     "historyTableBody", "historyCount", "historyPageLabel", "prevPageButton",
     "nextPageButton", "predictionForm", "formError", "submitButton", "resetFormButton",
     "fillSafeExampleButton", "fillRiskExampleButton", "refreshRateButton",
-    "formRateValue", "formRateUpdated",
+    "formRateValue", "formRateUpdated", "modelOptions", "modelPickerCount",
+    "chartDialog", "chartCloseButton", "chartDialogImage", "chartDialogTitle",
+    "chartDialogCaption", "resultModel",
     "resultPanel", "resultBadge", "resultTitle", "resultSubtitle", "resultClassCard",
     "resultClassLabel", "resultThreshold", "resultProb0", "resultProb1",
     "resultBar0", "resultBar1", "resultInterpretation", "resultTime", "resultRate",
@@ -114,10 +121,19 @@ async function loadModel() {
   try {
     const meta = await predictor.load();
     state.meta = meta;
+    state.models = predictor.models;
+    const stored = readStoredModelId();
+    const fallback = meta.default_model || (state.models[0] && state.models[0].id);
+    state.modelId = state.models.some((model) => model.id === stored)
+      ? stored
+      : fallback;
     state.modelError = null;
+    renderModelOptions();
     setModelState("ready");
     if (!state.rate) loadRate({ silent: true });
   } catch (error) {
+    state.models = [];
+    state.modelId = null;
     state.modelError = error instanceof Error ? error.message : String(error);
     setModelState("error");
     if (!state.notifiedModelError) {
@@ -135,7 +151,7 @@ function setModelState(kind) {
     setStatus("online", "Model siap");
     el.statModelState.textContent = "Siap";
     el.statModelLabel.textContent =
-      `${meta.transformed_features || 29} fitur · threshold ` +
+      `${state.models.length} model · threshold ` +
       `${formatNumber(THRESHOLD, 2, 2)}`;
     el.statModelState.title = `ONNX Runtime Web ${CONFIG.ORT_VERSION} · berjalan di browser`;
     return;
@@ -151,6 +167,183 @@ function setModelState(kind) {
   el.statModelState.textContent = "Memuat…";
   el.statModelLabel.textContent = "23 input → 29 fitur";
   el.statModelState.title = "Mengunduh dan memverifikasi artifact ONNX.";
+}
+
+/* ========================= Pemilih model ========================= */
+
+function modelById(id) {
+  return state.models.find((model) => model.id === id) || null;
+}
+
+function readStoredModelId() {
+  try {
+    return window.localStorage.getItem(MODEL_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredModelId(id) {
+  try {
+    window.localStorage.setItem(MODEL_STORAGE_KEY, id);
+  } catch {
+    /* mode privat / kuota penuh: pilihan tetap berlaku di sesi ini. */
+  }
+}
+
+function defaultModelId() {
+  return (state.meta && state.meta.default_model) || null;
+}
+
+function modelMetricItems(metrics) {
+  if (!metrics) return [];
+  const items = [
+    ["Akurasi", metrics.accuracy],
+    ["F1", metrics.f1_class_1],
+    ["AUC", metrics.roc_auc],
+  ];
+  return items
+    .filter(([, value]) => Number.isFinite(Number(value)))
+    .map(([label, value]) => ({
+      label,
+      value: `${formatNumber(Number(value) * 100, 2, 2)}%`,
+    }));
+}
+
+function renderModelOptions() {
+  if (!el.modelOptions) return;
+  el.modelOptions.replaceChildren();
+
+  state.models.forEach((model) => {
+    const option = document.createElement("div");
+    option.className = "model-option";
+    option.dataset.modelId = model.id;
+    option.classList.toggle("is-selected", model.id === state.modelId);
+
+    const input = document.createElement("input");
+    input.type = "radio";
+    input.className = "model-radio";
+    input.name = "modelChoice";
+    input.id = `model-${model.id}`;
+    input.value = model.id;
+    input.checked = model.id === state.modelId;
+
+    const label = document.createElement("label");
+    label.className = "model-option-main";
+    label.htmlFor = input.id;
+
+    const head = document.createElement("span");
+    head.className = "model-option-head";
+    const title = document.createElement("strong");
+    title.textContent = model.label;
+    head.appendChild(title);
+    if (model.id === defaultModelId()) {
+      const badge = document.createElement("span");
+      badge.className = "model-badge";
+      badge.textContent = "F1 tertinggi";
+      head.appendChild(badge);
+    }
+
+    const detail = [model.architecture, model.params ? `${model.params} parameter` : null]
+      .filter(Boolean)
+      .join(" · ");
+    const subtitle = document.createElement("span");
+    subtitle.className = "model-option-arch";
+    subtitle.textContent = detail || "Model BPNN";
+
+    label.append(head, subtitle);
+
+    const metrics = modelMetricItems(model.metrics);
+    if (metrics.length) {
+      const grid = document.createElement("span");
+      grid.className = "model-option-metrics";
+      metrics.forEach((metric) => {
+        const stat = document.createElement("span");
+        stat.className = "model-metric";
+        const name = document.createElement("em");
+        name.textContent = metric.label;
+        const value = document.createElement("b");
+        value.textContent = metric.value;
+        stat.append(name, value);
+        grid.appendChild(stat);
+      });
+      label.appendChild(grid);
+    }
+
+    option.append(input, label);
+
+    if (model.lossChart) {
+      const chart = document.createElement("button");
+      chart.type = "button";
+      chart.className = "model-chart-button";
+      chart.dataset.chart = model.lossChart;
+      chart.dataset.chartTitle = model.label;
+      chart.textContent = "Lihat grafik loss";
+      option.appendChild(chart);
+    }
+
+    el.modelOptions.appendChild(option);
+  });
+
+  updateActiveModel();
+}
+
+function updateActiveModel() {
+  const model = modelById(state.modelId);
+  if (el.modelPickerCount) {
+    el.modelPickerCount.textContent = model
+      ? `Model aktif: ${model.label}. Prediksi berikutnya memakai model ini.`
+      : "Model belum tersedia.";
+  }
+  if (!el.modelOptions) return;
+  el.modelOptions.querySelectorAll(".model-option").forEach((node) => {
+    node.classList.toggle("is-selected", node.dataset.modelId === state.modelId);
+  });
+}
+
+function bindModelPicker() {
+  if (el.modelOptions) {
+    el.modelOptions.addEventListener("change", (event) => {
+      const input = event.target.closest('input[name="modelChoice"]');
+      if (!input || input.value === state.modelId) return;
+      state.modelId = input.value;
+      writeStoredModelId(input.value);
+      updateActiveModel();
+      hideResult();
+      const model = modelById(input.value);
+      showToast(`Model ${model ? model.label : input.value} dipilih.`, "info", 2400);
+    });
+
+    el.modelOptions.addEventListener("click", (event) => {
+      const chart = event.target.closest("[data-chart]");
+      if (!chart) return;
+      openChartDialog(chart.dataset.chart, chart.dataset.chartTitle);
+    });
+  }
+
+  if (el.chartCloseButton) {
+    el.chartCloseButton.addEventListener("click", () => el.chartDialog.close());
+  }
+  if (el.chartDialog) {
+    el.chartDialog.addEventListener("click", (event) => {
+      if (event.target === el.chartDialog) el.chartDialog.close();
+    });
+  }
+}
+
+function openChartDialog(path, title) {
+  if (!path || !el.chartDialog) return;
+  const modelTitle = title || "model";
+  el.chartDialogImage.src = `${CONFIG.MODEL_BASE}/${path}`;
+  el.chartDialogImage.alt = `Grafik loss ${modelTitle}`;
+  el.chartDialogTitle.textContent = `Kurva pelatihan ${modelTitle}`;
+  el.chartDialogCaption.textContent =
+    "Loss pelatihan dan validasi per epoch, diambil langsung dari artifact penelitian.";
+  if (typeof el.chartDialog.showModal === "function") {
+    el.chartDialog.showModal();
+  } else {
+    el.chartDialog.setAttribute("open", "");
+  }
 }
 
 function setStatus(mode, label) {
@@ -387,7 +580,7 @@ function renderHistory() {
 
   if (!items.length) {
     el.historyTableBody.appendChild(
-      placeholderRow("Belum ada riwayat prediksi di browser ini.", 7)
+      placeholderRow("Belum ada riwayat prediksi di browser ini.", 8)
     );
   } else {
     items.forEach((item) => {
@@ -400,6 +593,7 @@ function renderHistory() {
       resultCell.dataset.label = "Hasil";
       resultCell.appendChild(resultPill(item.prediction));
       tr.appendChild(resultCell);
+      tr.appendChild(cell(modelLabel(item), "Model"));
       tr.appendChild(cell(formatPercent(item.probability_class_0), "P(Class 0)", "mono"));
       tr.appendChild(cell(formatPercent(item.probability_class_1), "P(Class 1)", "mono"));
       tr.appendChild(
@@ -451,6 +645,13 @@ function resultPill(prediction) {
   pill.className = `result-pill ${isRisk ? "risk" : "safe"}`;
   pill.textContent = isRisk ? "Class 1 · Gagal bayar" : "Class 0 · Tidak gagal";
   return pill;
+}
+
+function modelLabel(record) {
+  const model = (record && record.model) || {};
+  const label = model.label || model.id || "—";
+  const parts = String(label).split(" · ");
+  return parts.length > 2 ? parts.slice(0, 2).join(" · ") : label;
 }
 
 /* ========================= Form ========================= */
@@ -609,7 +810,7 @@ async function handleSubmit(event) {
       );
     }
 
-    const result = await predictor.predict(payload, rate);
+    const result = await predictor.predict(payload, rate, state.modelId);
     const predictedAt = new Date().toISOString();
     const record = {
       id: createHistoryId(),
@@ -634,6 +835,9 @@ async function handleSubmit(event) {
         provider: rate.provider,
       },
       model: {
+        id: result.model && result.model.id,
+        label: result.model && result.model.label,
+        file: result.model && result.model.file,
         version: (state.meta && state.meta.version) || "bpnn-onnx",
         runtime: "ONNX Runtime Web",
         transformed_features: result.transformed.length,
@@ -771,6 +975,9 @@ function renderResult(result) {
   el.resultRate.textContent = result.exchange_rate
     ? `Rp ${formatNumber(result.exchange_rate.idr_per_twd, 2, 4)} / TWD`
     : "—";
+  const resultModel = result.model || {};
+  el.resultModel.textContent = resultModel.label || resultModel.id || "—";
+  el.resultModel.title = resultModel.file || "";
   el.resultId.textContent = result.id || "Tidak tersimpan";
   el.resultId.title = result.id || "";
   el.resultSaved.textContent = result.persistence && result.persistence.saved

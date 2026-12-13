@@ -5,6 +5,8 @@
 *.joblib
 *.pkl
 *.onnx
+model_*.keras.zip
+/loss_*.png
 
 # Pengecualian: artifact ONNX publik yang diekspor untuk situs statis
 !frontend/assets/model/*.onnx

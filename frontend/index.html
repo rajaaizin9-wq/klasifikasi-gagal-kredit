@@ -298,6 +298,7 @@
             <div class="result-meta-grid">
               <div><span>Waktu prediksi</span><strong id="resultTime">—</strong></div>
               <div><span>Kurs dipakai</span><strong id="resultRate">—</strong></div>
+              <div><span>Model dipakai</span><strong id="resultModel">—</strong></div>
               <div><span>ID prediksi</span><strong id="resultId">—</strong></div>
               <div><span>Penyimpanan lokal</span><strong id="resultSaved">—</strong></div>
             </div>
@@ -311,6 +312,15 @@
           </section>
 
           <form id="predictionForm" novalidate>
+            <fieldset class="form-card model-picker">
+              <legend>
+                <span class="legend-number">00</span>
+                <span><strong>Model prediksi</strong><small>Pilih satu dari tiga model BPNN hasil penelitian</small></span>
+              </legend>
+              <div class="model-options" id="modelOptions" role="radiogroup" aria-label="Model prediksi"></div>
+              <p class="microcopy" id="modelPickerCount">Memuat daftar model…</p>
+            </fieldset>
+
             <div class="form-layout">
               <div class="form-main">
                 <fieldset class="form-card">
@@ -597,6 +607,7 @@
                     <th scope="col">Limit (Rp)</th>
                     <th scope="col">Usia</th>
                     <th scope="col">Hasil</th>
+                    <th scope="col">Model</th>
                     <th scope="col">P(Class 0)</th>
                     <th scope="col">P(Class 1)</th>
                     <th scope="col">Kurs</th>
@@ -625,6 +636,20 @@
       </footer>
     </div>
   </div>
+
+  <dialog class="chart-dialog" id="chartDialog" aria-labelledby="chartDialogTitle">
+    <div class="chart-dialog-head">
+      <div>
+        <p class="eyebrow">Grafik loss</p>
+        <h2 id="chartDialogTitle">Kurva pelatihan model</h2>
+      </div>
+      <button class="icon-button" type="button" id="chartCloseButton" aria-label="Tutup grafik">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <img id="chartDialogImage" alt="Grafik loss pelatihan dan validasi model" loading="lazy">
+    <p class="microcopy" id="chartDialogCaption"></p>
+  </dialog>
 
   <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div>
 

@@ -1,7 +1,7 @@
 {
-  "format": "kreditguard-onnx-v1",
-  "version": "bpnn-onnx-v1",
-  "created_at": "2026-12-13T10:23:22.374734+00:00",
+  "format": "kreditguard-onnx-v2",
+  "version": "bpnn-onnx-v2",
+  "created_at": "2026-12-13T11:07:49.457939+00:00",
   "runtime": "onnxruntime-web",
   "input_features": 23,
   "transformed_features": 29,
@@ -54,20 +54,90 @@
   "marriage_remap": {
     "0": 3
   },
-  "artifacts": {
-    "model": {
-      "file": "model.onnx",
-      "bytes": 4984,
-      "sha256": "4e940cca43576798e7bc165b0947da0a7688176279639ef479f7995e1510ba4f",
-      "source": "model_E23_A5_lr0.0001_bs32.keras"
-    },
-    "preprocessor": {
-      "file": "preprocessor.onnx",
-      "bytes": 6020,
-      "sha256": "74b5cdd2acc5fad21b95f9ddbaaf07bbe81a77cca945477ebedc2cc6092c4390",
-      "source": "preprocessor.joblib"
-    }
+  "default_model": "e9",
+  "preprocessor": {
+    "file": "preprocessor.onnx",
+    "bytes": 6020,
+    "sha256": "74b5cdd2acc5fad21b95f9ddbaaf07bbe81a77cca945477ebedc2cc6092c4390",
+    "source": "preprocessor.joblib"
   },
+  "models": [
+    {
+      "id": "e9",
+      "label": "E9 \u00b7 A6 \u00b7 lr 0.01 \u00b7 batch 16",
+      "file": "model_e9.onnx",
+      "bytes": 8459,
+      "sha256": "dcae209276e59b3afc2bca955223dfa912e7faee9140b3046190f37b845180f8",
+      "source": "model_E9_A6_lr0.01_bs16.keras.zip",
+      "architecture": "29-32-16-1",
+      "params": 1505,
+      "loss_chart": "loss/loss_E9_A6_lr0.01_bs16.png",
+      "metrics": {
+        "n": 4500,
+        "positive": 996,
+        "accuracy": 0.77,
+        "precision_class_1": 0.4846335697399527,
+        "recall_class_1": 0.6174698795180723,
+        "f1_class_1": 0.543046357615894,
+        "roc_auc": 0.7722299013405219
+      },
+      "validation": {
+        "probability_class_1": 0.09888884425163269,
+        "probability_class_0": 0.9011111557483673,
+        "max_abs_diff": 7.450580596923828e-09
+      }
+    },
+    {
+      "id": "e22",
+      "label": "E22 \u00b7 A5 \u00b7 lr 0.0001 \u00b7 batch 16",
+      "file": "model_e22.onnx",
+      "bytes": 4941,
+      "sha256": "7e4999a207536ada7ac14405a6e9671a12350927d67cbd33fb47e7b5e39fab9f",
+      "source": "model_E22_A5_lr0.0001_bs16.keras.zip",
+      "architecture": "29-16-8-1",
+      "params": 625,
+      "loss_chart": "loss/loss_E22_A5_lr0.0001_bs16.png",
+      "metrics": {
+        "n": 4500,
+        "positive": 996,
+        "accuracy": 0.7657777777777778,
+        "precision_class_1": 0.4768,
+        "recall_class_1": 0.5983935742971888,
+        "f1_class_1": 0.5307212822796082,
+        "roc_auc": 0.7688023784636261
+      },
+      "validation": {
+        "probability_class_1": 0.07684144377708435,
+        "probability_class_0": 0.9231585562229156,
+        "max_abs_diff": 2.2351741790771484e-08
+      }
+    },
+    {
+      "id": "e23",
+      "label": "E23 \u00b7 A5 \u00b7 lr 0.0001 \u00b7 batch 32",
+      "file": "model_e23.onnx",
+      "bytes": 4941,
+      "sha256": "ccd0dbe4fe2f483e69d4bfb667613749897f047e899573314c5a3dbea047b9c4",
+      "source": "model_E23_A5_lr0.0001_bs32.keras.zip",
+      "architecture": "29-16-8-1",
+      "params": 625,
+      "loss_chart": "loss/loss_E23_A5_lr0.0001_bs32.png",
+      "metrics": {
+        "n": 4500,
+        "positive": 996,
+        "accuracy": 0.7648888888888888,
+        "precision_class_1": 0.4752,
+        "recall_class_1": 0.5963855421686747,
+        "f1_class_1": 0.5289403383793411,
+        "roc_auc": 0.7691669933157287
+      },
+      "validation": {
+        "probability_class_1": 0.08139139413833618,
+        "probability_class_0": 0.9186086058616638,
+        "max_abs_diff": 7.450580596923828e-09
+      }
+    }
+  ],
   "validation": {
     "sample": {
       "LIMIT_BAL": 500000,
@@ -98,10 +168,6 @@
       1,
       29
     ],
-    "preprocessor_max_abs_diff": 2.384185791015625e-07,
-    "model_probability_abs_diff": 7.450580596923828e-09,
-    "probability_class_1": 0.08139139413833618,
-    "probability_class_0": 0.9186086058616638,
     "opset": 17
   }
 }

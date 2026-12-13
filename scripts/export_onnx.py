@@ -1,18 +1,25 @@
 """Konversi artifact penelitian ke ONNX untuk situs statis KreditGuard.
 
 Input:
-    model_E23_A5_lr0.0001_bs32.keras   model BPNN (input 29 fitur)
-    preprocessor.joblib                pipeline sklearn (23 -> 29 fitur)
+    preprocessor.joblib                     pipeline sklearn (23 -> 29 fitur)
+    model_E9_A6_lr0.01_bs16.keras           model BPNN kandidat 1
+    model_E22_A5_lr0.0001_bs16.keras        model BPNN kandidat 2
+    model_E23_A5_lr0.0001_bs32.keras        model BPNN kandidat 3
 
 Output (default: frontend/assets/model/):
     preprocessor.onnx         One-Hot Encoding + StandardScaler
-    model.onnx                model BPNN
-    meta.json                 kontrak, hash, dan sampel validasi
+    model_<id>.onnx           satu berkas per model kandidat
+    loss/<nama>.png           grafik loss tiap model (opsional)
+    meta.json                 kontrak, hash, metrik, dan sampel validasi
 
 Jalankan pada Python 3.11 dengan requirements-export.txt:
 
-    python scripts/export_onnx.py --model model_E23_A5_lr0.0001_bs32.keras \
-        --preprocessor preprocessor.joblib
+    python scripts/export_onnx.py --preprocessor preprocessor.joblib \
+        --model e9=model_E9_A6_lr0.01_bs16.keras \
+        --model e22=model_E22_A5_lr0.0001_bs16.keras \
+        --model e23=model_E23_A5_lr0.0001_bs32.keras \
+        --loss e9=loss_E9_A6_lr0.01_bs16.png \
+        --test-x X_test.npy --test-y y_test.npy
 
 Model Keras diekspor ke SavedModel lebih dulu, lalu dikonversi tf2onnx.
 Script memvalidasi hasil konversi secara numerik terhadap artifact asli dan
@@ -25,6 +32,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -254,6 +262,33 @@ def merge_feature_inputs(onnx_model):
     return onnx_model
 
 
+def load_keras_model(model_path: Path):
+    """Muat model Keras; terima juga arsip .keras yang diberi ekstensi .zip."""
+    import shutil
+    import tempfile
+
+    import tensorflow as tf
+
+    load_path = model_path
+    temporary = None
+    if model_path.suffix.lower() not in {".keras", ".h5"}:
+        temporary = tempfile.NamedTemporaryFile(suffix=".keras", delete=False)
+        temporary.close()
+        shutil.copyfile(model_path, temporary.name)
+        load_path = Path(temporary.name)
+
+    try:
+        return tf.keras.models.load_model(str(load_path), compile=False)
+    except Exception as exc:  # noqa: BLE001
+        raise SystemExit(
+            "Model .keras tidak dapat dimuat. Gunakan versi TensorFlow yang "
+            f"sesuai dengan artifact penelitian.\nDetail: {exc}"
+        ) from exc
+    finally:
+        if temporary is not None:
+            Path(temporary.name).unlink(missing_ok=True)
+
+
 def convert_model(model_path: Path, opset: int):
     """Ekspor model Keras ke ONNX lewat SavedModel.
 
@@ -267,13 +302,7 @@ def convert_model(model_path: Path, opset: int):
     from tf2onnx import tf_loader
     from tf2onnx.convert import _convert_common
 
-    try:
-        model = tf.keras.models.load_model(str(model_path), compile=False)
-    except Exception as exc:  # noqa: BLE001
-        raise SystemExit(
-            "Model .keras tidak dapat dimuat. Gunakan versi TensorFlow yang "
-            f"sesuai dengan artifact penelitian.\nDetail: {exc}"
-        ) from exc
+    model = load_keras_model(model_path)
 
     input_dim = _last_dimension(getattr(model, "input_shape", None))
     if input_dim is not None and input_dim != TRANSFORMED_FEATURE_COUNT:
@@ -415,17 +444,97 @@ def validate(
     }
 
 
+def model_architecture(model) -> str:
+    dimensions = [TRANSFORMED_FEATURE_COUNT]
+    for layer in getattr(model, "layers", []):
+        units = getattr(layer, "units", None)
+        if units is not None:
+            dimensions.append(int(units))
+    return "-".join(str(value) for value in dimensions)
+
+
+SOURCE_NAME = re.compile(
+    r"model_(?P<experiment>E\d+)_(?P<architecture>A\d+)_lr(?P<lr>[\d.]+)_bs(?P<batch>\d+)"
+)
+
+
+def describe_model(source: str) -> str:
+    match = SOURCE_NAME.search(source)
+    if not match:
+        return source
+    return (
+        f"{match['experiment']} · {match['architecture']} · "
+        f"lr {match['lr']} · batch {match['batch']}"
+    )
+
+
+def parse_id_path(raw: str, flag: str) -> tuple[str, Path]:
+    model_id, separator, value = raw.partition("=")
+    if not separator:
+        raise SystemExit(f"Format --{flag} harus ID=path, mis. --{flag} e9=model.keras")
+    model_id = model_id.strip().lower()
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", model_id):
+        raise SystemExit(
+            f"ID model '{model_id}' tidak valid (huruf kecil, angka, '-' atau '_')."
+        )
+    path = Path(value.strip())
+    if not path.is_file():
+        raise SystemExit(f"Berkas tidak ditemukan: {path}")
+    return model_id, path
+
+
+def load_test_data(x_path: Path, y_path: Path):
+    import numpy as np
+
+    try:
+        features = np.load(x_path).astype("float32")
+        labels = np.load(y_path).astype("int64").reshape(-1)
+    except Exception as exc:  # noqa: BLE001
+        raise SystemExit(f"Data uji tidak dapat dimuat: {exc}") from exc
+
+    if features.ndim != 2 or features.shape[1] != TRANSFORMED_FEATURE_COUNT:
+        raise SystemExit(
+            "Data uji harus sudah ditransformasi preprocessor: "
+            f"(N, {TRANSFORMED_FEATURE_COUNT}), ditemukan {features.shape}."
+        )
+    if len(features) != len(labels):
+        raise SystemExit("Jumlah baris data uji dan label tidak sama.")
+    return features, labels
+
+
+def compute_metrics(keras_model, features, labels, np) -> dict[str, Any]:
+    from sklearn.metrics import (
+        accuracy_score,
+        f1_score,
+        precision_score,
+        recall_score,
+        roc_auc_score,
+    )
+
+    probabilities = np.asarray(keras_model(features, training=False)).reshape(-1)
+    predictions = (probabilities >= THRESHOLD).astype(int)
+    return {
+        "n": int(len(labels)),
+        "positive": int(labels.sum()),
+        "accuracy": float(accuracy_score(labels, predictions)),
+        "precision_class_1": float(precision_score(labels, predictions, zero_division=0)),
+        "recall_class_1": float(recall_score(labels, predictions, zero_division=0)),
+        "f1_class_1": float(f1_score(labels, predictions)),
+        "roc_auc": float(roc_auc_score(labels, probabilities)),
+    }
+
+
 def write_meta(
     outdir: Path,
-    model_path: Path,
     preprocessor_path: Path,
-    model_onnx_path: Path,
     preprocessor_onnx_path: Path,
+    models: list[dict[str, Any]],
+    default_model: str,
     validation: dict[str, Any],
 ) -> dict[str, Any]:
     meta = {
-        "format": "kreditguard-onnx-v1",
-        "version": "bpnn-onnx-v1",
+        "format": "kreditguard-onnx-v2",
+        "version": "bpnn-onnx-v2",
         "created_at": datetime.now(timezone.utc).isoformat(),
         "runtime": "onnxruntime-web",
         "input_features": INPUT_FEATURE_COUNT,
@@ -435,21 +544,19 @@ def write_meta(
         "amount_fields": list(AMOUNT_FIELDS),
         "education_remap": {str(key): value for key, value in EDUCATION_REMAP.items()},
         "marriage_remap": {str(key): value for key, value in MARRIAGE_REMAP.items()},
-        "artifacts": {
-            "model": {
-                "file": model_onnx_path.name,
-                "bytes": model_onnx_path.stat().st_size,
-                "sha256": sha256_file(model_onnx_path),
-                "source": model_path.name,
-            },
-            "preprocessor": {
-                "file": preprocessor_onnx_path.name,
-                "bytes": preprocessor_onnx_path.stat().st_size,
-                "sha256": sha256_file(preprocessor_onnx_path),
-                "source": preprocessor_path.name,
-            },
+        "default_model": default_model,
+        "preprocessor": {
+            "file": preprocessor_onnx_path.name,
+            "bytes": preprocessor_onnx_path.stat().st_size,
+            "sha256": sha256_file(preprocessor_onnx_path),
+            "source": preprocessor_path.name,
         },
-        "validation": validation,
+        "models": models,
+        "validation": {
+            "sample": dict(VALIDATION_SAMPLE),
+            "transformed_shape": validation.get("transformed_shape"),
+            "opset": validation.get("opset"),
+        },
     }
     (outdir / "meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     return meta
@@ -457,8 +564,23 @@ def write_meta(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--model", required=True, type=Path, help="model .keras")
     parser.add_argument("--preprocessor", required=True, type=Path, help="preprocessor.joblib")
+    parser.add_argument(
+        "--model",
+        action="append",
+        required=True,
+        metavar="ID=PATH",
+        help="Model .keras dengan ID, boleh diulang (mis. e9=model_E9.keras)",
+    )
+    parser.add_argument(
+        "--loss",
+        action="append",
+        default=[],
+        metavar="ID=PATH",
+        help="Grafik loss PNG untuk ID model, boleh diulang",
+    )
+    parser.add_argument("--test-x", type=Path, help="Matriks uji 29 fitur (.npy)")
+    parser.add_argument("--test-y", type=Path, help="Label uji (.npy)")
     parser.add_argument(
         "--outdir",
         type=Path,
@@ -468,53 +590,131 @@ def main() -> int:
     parser.add_argument("--opset", type=int, default=17, help="ONNX opset (default: 17)")
     args = parser.parse_args()
 
-    for path in (args.model, args.preprocessor):
-        if not path.is_file():
-            raise SystemExit(f"Berkas tidak ditemukan: {path}")
+    if not args.preprocessor.is_file():
+        raise SystemExit(f"Berkas tidak ditemukan: {args.preprocessor}")
+    if (args.test_x is None) != (args.test_y is None):
+        raise SystemExit("--test-x dan --test-y harus dipakai bersama.")
+
+    model_specs: list[tuple[str, Path]] = []
+    seen_ids: set[str] = set()
+    for raw in args.model:
+        model_id, path = parse_id_path(raw, "model")
+        if model_id in seen_ids:
+            raise SystemExit(f"ID model duplikat: {model_id}")
+        seen_ids.add(model_id)
+        model_specs.append((model_id, path))
+
+    loss_specs: dict[str, Path] = {}
+    for raw in args.loss:
+        model_id, path = parse_id_path(raw, "loss")
+        if model_id not in seen_ids:
+            raise SystemExit(f"--loss {model_id} tidak memiliki model yang cocok.")
+        loss_specs[model_id] = path
+
+    test_data = None
+    if args.test_x is not None:
+        test_data = load_test_data(args.test_x, args.test_y)
 
     outdir: Path = args.outdir
     outdir.mkdir(parents=True, exist_ok=True)
 
-    print(f"[1/5] Memuat preprocessor {args.preprocessor}")
+    print(f"[1/4] Memuat preprocessor {args.preprocessor}")
     preprocessor = load_preprocessor(args.preprocessor)
 
-    print(f"[2/5] Mengonversi preprocessor ke ONNX (opset {args.opset})")
+    print(f"[2/4] Mengonversi preprocessor ke ONNX (opset {args.opset})")
     preprocessor_onnx = convert_preprocessor(preprocessor, args.opset)
-
-    print(f"[3/5] Mengonversi model {args.model} ke ONNX")
-    keras_model, model_onnx = convert_model(args.model, args.opset)
-
-    print("[4/5] Memvalidasi hasil konversi terhadap artifact asli")
-    validation = validate(preprocessor, keras_model, preprocessor_onnx, model_onnx, args.opset)
-    print(
-        "      preprocessor max|Δ| = "
-        f"{validation['preprocessor_max_abs_diff']:.3g}, "
-        f"model |ΔP(1)| = {validation['model_probability_abs_diff']:.3g}, "
-        f"P(1) sampel = {validation['probability_class_1']:.6f}"
-    )
-
-    model_onnx_path = outdir / "model.onnx"
     preprocessor_onnx_path = outdir / "preprocessor.onnx"
-    model_onnx_path.write_bytes(model_onnx.SerializeToString())
     preprocessor_onnx_path.write_bytes(preprocessor_onnx.SerializeToString())
 
-    print("[5/5] Menulis meta.json")
+    entries: list[dict[str, Any]] = []
+    reference_validation: dict[str, Any] | None = None
+
+    print(f"[3/4] Mengonversi {len(model_specs)} model ke ONNX")
+    for index, (model_id, model_path) in enumerate(model_specs, start=1):
+        print(f"      {index}/{len(model_specs)} {model_id}: {model_path.name}")
+        keras_model, model_onnx = convert_model(model_path, args.opset)
+        validation = validate(
+            preprocessor, keras_model, preprocessor_onnx, model_onnx, args.opset
+        )
+        if reference_validation is None:
+            reference_validation = validation
+
+        print(
+            "        preprocessor max|Δ| = "
+            f"{validation['preprocessor_max_abs_diff']:.3g}, "
+            f"model |ΔP(1)| = {validation['model_probability_abs_diff']:.3g}, "
+            f"P(1) sampel = {validation['probability_class_1']:.6f}"
+        )
+
+        onnx_path = outdir / f"model_{model_id}.onnx"
+        onnx_path.write_bytes(model_onnx.SerializeToString())
+
+        entry: dict[str, Any] = {
+            "id": model_id,
+            "label": describe_model(model_path.name),
+            "file": onnx_path.name,
+            "bytes": onnx_path.stat().st_size,
+            "sha256": sha256_file(onnx_path),
+            "source": model_path.name,
+            "architecture": model_architecture(keras_model),
+            "params": int(keras_model.count_params()),
+            "loss_chart": None,
+            "metrics": None,
+            "validation": {
+                "probability_class_1": validation["probability_class_1"],
+                "probability_class_0": validation["probability_class_0"],
+                "max_abs_diff": validation["model_probability_abs_diff"],
+            },
+        }
+
+        if test_data is not None:
+            import numpy as np
+
+            metrics = compute_metrics(keras_model, test_data[0], test_data[1], np)
+            entry["metrics"] = metrics
+            print(
+                f"        uji {metrics['n']} baris: acc {metrics['accuracy']:.4f}, "
+                f"F1 {metrics['f1_class_1']:.4f}, AUC {metrics['roc_auc']:.4f}"
+            )
+
+        entries.append(entry)
+
+    for model_id, loss_path in loss_specs.items():
+        loss_dir = outdir / "loss"
+        loss_dir.mkdir(parents=True, exist_ok=True)
+        target = loss_dir / loss_path.name
+        target.write_bytes(loss_path.read_bytes())
+        for entry in entries:
+            if entry["id"] == model_id:
+                entry["loss_chart"] = f"loss/{target.name}"
+
+    scored = [entry for entry in entries if entry["metrics"]]
+    if scored:
+        default_entry = max(scored, key=lambda entry: entry["metrics"]["f1_class_1"])
+    else:
+        default_entry = entries[0]
+    default_model = default_entry["id"]
+
+    print("[4/4] Menulis meta.json")
     meta = write_meta(
         outdir,
-        args.model,
         args.preprocessor,
-        model_onnx_path,
         preprocessor_onnx_path,
-        validation,
+        entries,
+        default_model,
+        reference_validation or {},
     )
 
     print("\nSelesai:")
-    for name in ("preprocessor.onnx", "model.onnx", "meta.json"):
-        path = outdir / name
+    print(f"  {preprocessor_onnx_path}  ({preprocessor_onnx_path.stat().st_size:,} byte)")
+    for entry in entries:
+        path = outdir / entry["file"]
         print(f"  {path}  ({path.stat().st_size:,} byte)")
+    print(f"  {outdir / 'meta.json'}")
     print(
         f"\nKontrak: {meta['input_features']} input -> "
-        f"{meta['transformed_features']} fitur, threshold {meta['threshold']}."
+        f"{meta['transformed_features']} fitur, threshold {meta['threshold']}, "
+        f"default model {meta['default_model']}."
     )
     return 0
 

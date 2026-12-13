@@ -1,8 +1,8 @@
 /*
  * Inferensi ONNX di browser (onnxruntime-web, backend WASM).
  *
- * Dua artifact publik dimuat: preprocessor.onnx (23 -> 29 fitur) dan
- * model.onnx (29 -> probabilitas). Keduanya diverifikasi dengan SHA-256 dari
+ * Satu preprocessor (23 -> 29 fitur) dipakai bersama beberapa model kandidat
+ * (29 -> probabilitas). Semua artifact diverifikasi dengan SHA-256 dari
  * meta.json lalu diuji dengan satu sampel validasi sebelum dipakai.
  */
 
@@ -84,15 +84,73 @@ function verifyIntegrity(name, buffer, expected, actual) {
   }
 }
 
+/** Validasi kontrak meta.json sebelum artifact diunduh. */
+export function validateMeta(meta) {
+  if (!meta || typeof meta !== "object") {
+    throw new Error("meta.json tidak valid.");
+  }
+  if (Number(meta.input_features) !== 23) {
+    throw new Error("Model harus menerima 23 fitur input.");
+  }
+  if (Number(meta.transformed_features) !== TRANSFORMED_FEATURE_COUNT) {
+    throw new Error(
+      `Preprocessor harus menghasilkan ${TRANSFORMED_FEATURE_COUNT} fitur.`
+    );
+  }
+  if (Number(meta.threshold) !== 0.5) {
+    throw new Error("Threshold model harus 0,50.");
+  }
+  return meta;
+}
+
+/** Daftar model kandidat dari meta.json, tanpa duplikasi ID. */
+export function normalizeModelList(meta) {
+  const source = meta && Array.isArray(meta.models) ? meta.models : [];
+  if (!source.length) {
+    throw new Error("meta.json tidak memuat model kandidat.");
+  }
+  const seen = new Set();
+  return source.map((model) => {
+    const id = String((model && model.id) || "").trim();
+    if (!id) throw new Error("meta.json memuat model tanpa id.");
+    if (seen.has(id)) throw new Error(`meta.json memuat id model ganda: ${id}.`);
+    seen.add(id);
+    if (!model.file) throw new Error(`Model ${id} tidak memiliki berkas ONNX.`);
+
+    const probability =
+      model.validation && Number(model.validation.probability_class_1);
+    return {
+      id,
+      label: model.label || id,
+      file: model.file,
+      architecture: model.architecture || null,
+      params: Number(model.params) || null,
+      lossChart: model.loss_chart || null,
+      metrics: model.metrics || null,
+      sha256: model.sha256 || null,
+      expectedProbability1: Number.isFinite(probability) ? probability : null,
+    };
+  });
+}
+
+/** Pilih model berdasarkan ID, jatuh ke model pertama bila tidak dikenal. */
+export function pickModel(models, preferredId) {
+  if (!Array.isArray(models) || models.length === 0) {
+    throw new Error("Tidak ada model yang tersedia.");
+  }
+  return models.find((model) => model.id === preferredId) || models[0];
+}
+
 export class Predictor {
   constructor(config = CONFIG) {
     this.config = config;
     this.state = "idle";
     this.error = null;
     this.meta = null;
+    this.models = [];
     this._ort = null;
     this._preprocessor = null;
-    this._model = null;
+    this._sessions = new Map();
   }
 
   get ready() {
@@ -115,25 +173,21 @@ export class Predictor {
           `${error.message} Ekspor artifact dengan scripts/export_onnx.py lalu deploy ulang.`
         );
       }
-      this._validateMeta(meta);
+      validateMeta(meta);
+      const models = normalizeModelList(meta);
+      const preprocessorFile =
+        (meta.preprocessor && meta.preprocessor.file) || this.config.PREPROCESSOR_FILE;
 
-      const [preprocessorBuffer, modelBuffer] = await Promise.all([
-        fetchBuffer(`${base}/${this.config.PREPROCESSOR_FILE}`),
-        fetchBuffer(`${base}/${this.config.MODEL_FILE}`),
+      const [preprocessorBuffer, ...modelBuffers] = await Promise.all([
+        fetchBuffer(`${base}/${preprocessorFile}`),
+        ...models.map((model) => fetchBuffer(`${base}/${model.file}`)),
       ]);
 
-      const artifacts = meta.artifacts || {};
       verifyIntegrity(
         "preprocessor ONNX",
         preprocessorBuffer,
-        artifacts.preprocessor && artifacts.preprocessor.sha256,
+        meta.preprocessor && meta.preprocessor.sha256,
         await sha256Hex(preprocessorBuffer)
-      );
-      verifyIntegrity(
-        "model ONNX",
-        modelBuffer,
-        artifacts.model && artifacts.model.sha256,
-        await sha256Hex(modelBuffer)
       );
 
       const ort = await loadOrt();
@@ -142,17 +196,32 @@ export class Predictor {
         graphOptimizationLevel: "all",
         executionMode: "sequential",
       };
-      const [preprocessor, model] = await Promise.all([
-        ort.InferenceSession.create(preprocessorBuffer, options),
-        ort.InferenceSession.create(modelBuffer, options),
-      ]);
+
+      const preprocessor = await ort.InferenceSession.create(
+        preprocessorBuffer,
+        options
+      );
+
+      for (let index = 0; index < models.length; index += 1) {
+        const model = models[index];
+        verifyIntegrity(
+          `model ${model.label}`,
+          modelBuffers[index],
+          model.sha256,
+          await sha256Hex(modelBuffers[index])
+        );
+        this._sessions.set(
+          model.id,
+          await ort.InferenceSession.create(modelBuffers[index], options)
+        );
+      }
 
       this._ort = ort;
       this._preprocessor = preprocessor;
-      this._model = model;
       this.meta = meta;
+      this.models = models;
 
-      await this._selfTest(meta);
+      await this._selfTest(models);
       this.state = "ready";
       return meta;
     } catch (error) {
@@ -162,46 +231,29 @@ export class Predictor {
     }
   }
 
-  _validateMeta(meta) {
-    if (!meta || typeof meta !== "object") {
-      throw new Error("meta.json tidak valid.");
-    }
-    if (Number(meta.input_features) !== 23) {
-      throw new Error("Model harus menerima 23 fitur input.");
-    }
-    if (Number(meta.transformed_features) !== TRANSFORMED_FEATURE_COUNT) {
-      throw new Error(
-        `Preprocessor harus menghasilkan ${TRANSFORMED_FEATURE_COUNT} fitur.`
-      );
-    }
-    if (Number(meta.threshold) !== 0.5) {
-      throw new Error("Threshold model harus 0,50.");
+  async _selfTest(models) {
+    const { row } = buildModelInput({ ...VALIDATION_SAMPLE }, 1); // sampel dalam TWD
+    const transformed = await this._transform(row);
+
+    for (const model of models) {
+      if (model.expectedProbability1 === null) continue;
+      const { probability1 } = await this._inferModel(model, transformed);
+      if (Math.abs(probability1 - model.expectedProbability1) > 1e-3) {
+        throw new Error(
+          `Self-test model ${model.label} gagal: keluaran ONNX berbeda dari artifact asli.`
+        );
+      }
     }
   }
 
-  async _selfTest(meta) {
-    const expected = meta.validation && Number(meta.validation.probability_class_1);
-    if (!Number.isFinite(expected)) return;
-
-    const sample = { ...VALIDATION_SAMPLE };
-    const { row } = buildModelInput(sample, 1); // sampel sudah dalam TWD
-    const { probability1 } = await this._infer(row);
-    if (Math.abs(probability1 - expected) > 1e-3) {
-      throw new Error(
-        "Self-test model gagal: keluaran ONNX berbeda dari artifact asli."
-      );
-    }
-  }
-
-  async _infer(inputRow) {
+  async _transform(inputRow) {
     const ort = this._ort;
-    const preprocessorInput = new ort.Tensor("float32", inputRow, [1, inputRow.length]);
-    const preprocessorFeeds = {
-      [this._preprocessor.inputNames[0]]: preprocessorInput,
-    };
-    const preprocessorOutputs = await this._preprocessor.run(preprocessorFeeds);
-    const transformedTensor = preprocessorOutputs[this._preprocessor.outputNames[0]];
-    const transformed = Float32Array.from(transformedTensor.data);
+    const input = new ort.Tensor("float32", inputRow, [1, inputRow.length]);
+    const outputs = await this._preprocessor.run({
+      [this._preprocessor.inputNames[0]]: input,
+    });
+    const tensor = outputs[this._preprocessor.outputNames[0]];
+    const transformed = Float32Array.from(tensor.data);
 
     if (transformed.length !== TRANSFORMED_FEATURE_COUNT) {
       throw new Error(
@@ -211,33 +263,40 @@ export class Predictor {
     if (!transformed.every(Number.isFinite)) {
       throw new Error("Preprocessing menghasilkan nilai tidak valid.");
     }
+    return transformed;
+  }
 
-    const modelInput = new ort.Tensor("float32", transformed, [
+  async _inferModel(model, transformed) {
+    const session = this._sessions.get(model.id);
+    if (!session) {
+      throw new Error(`Sesi ONNX untuk model ${model.id} tidak tersedia.`);
+    }
+    const ort = this._ort;
+    const input = new ort.Tensor("float32", transformed, [
       1,
       TRANSFORMED_FEATURE_COUNT,
     ]);
-    const modelOutputs = await this._model.run({
-      [this._model.inputNames[0]]: modelInput,
-    });
-    const outputTensor = modelOutputs[this._model.outputNames[0]];
-    const probabilities = extractProbabilities(outputTensor.data);
-
-    return { ...probabilities, transformed };
+    const outputs = await session.run({ [session.inputNames[0]]: input });
+    const tensor = outputs[session.outputNames[0]];
+    return extractProbabilities(tensor.data);
   }
 
-  async predict(values, rate) {
+  async predict(values, rate, modelId) {
     if (!this.ready) {
       throw new Error(this.error || "Model ONNX belum siap.");
     }
+    const model = pickModel(this.models, modelId);
     const { row, converted } = buildModelInput(values, rate.idr_per_twd);
-    const result = await this._infer(row);
+    const transformed = await this._transform(row);
+    const result = await this._inferModel(model, transformed);
     return {
       probability0: result.probability0,
       probability1: result.probability1,
       prediction: result.probability1 >= THRESHOLD ? 1 : 0,
-      transformed: Array.from(result.transformed),
+      transformed: Array.from(transformed),
       converted,
       modelInput: Array.from(row),
+      model: { id: model.id, label: model.label, file: model.file },
     };
   }
 }

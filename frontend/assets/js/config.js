@@ -7,7 +7,6 @@
 export const CONFIG = Object.freeze({
   /* Artifact publik, relatif terhadap index.html. */
   MODEL_BASE: "assets/model",
-  MODEL_FILE: "model.onnx",
   PREPROCESSOR_FILE: "preprocessor.onnx",
   META_FILE: "meta.json",
 
