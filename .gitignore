@@ -1,3 +1,14 @@
+# Artefak model sumber - jangan commit (privat / besar)
+*.keras
+*.h5
+*.hdf5
+*.joblib
+*.pkl
+*.onnx
+
+# Pengecualian: artifact ONNX publik yang diekspor untuk situs statis
+!frontend/assets/model/*.onnx
+
 # Secrets
 .env
 .env.*
@@ -14,17 +25,8 @@ venv/
 .coverage
 htmlcov/
 
-# Model artifacts — upload to Supabase Storage, never commit
-*.keras
-*.h5
-*.hdf5
-*.joblib
-*.pkl
-*.onnx
-
 # Local caches/logs
 .model-cache/
-backend/.cache/
 *.log
 
 # Node / editor / OS

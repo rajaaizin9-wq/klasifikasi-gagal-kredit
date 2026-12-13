@@ -1,0 +1,13 @@
+# Dependensi untuk scripts/export_onnx.py (bukan untuk situs statis).
+# Versi mengikuti artifact penelitian: model .keras dibuat Keras 3.15 dan
+# preprocessor.joblib dibuat scikit-learn 1.6.1. Gunakan Python 3.11 + venv
+# terpisah.
+tensorflow-cpu==2.22.0
+scikit-learn==1.6.1
+pandas==2.3.3
+numpy==2.4.6
+joblib==1.5.2
+skl2onnx==1.19.1
+onnx==1.19.0
+onnxruntime==1.23.2
+tf2onnx==1.17.0

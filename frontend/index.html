@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#08121f">
-  <meta name="description" content="Dashboard dan form prediksi risiko gagal bayar kartu kredit menggunakan model Backpropagation Neural Network.">
+  <meta name="description" content="Dashboard dan form prediksi risiko gagal bayar kartu kredit dengan model Backpropagation Neural Network (ONNX) yang berjalan sepenuhnya di browser.">
   <title>KreditGuard — Prediksi Risiko Gagal Bayar</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/css/styles.css">
@@ -65,7 +65,7 @@
 
       <div class="sidebar-footer">
         <span class="status-dot" id="sidebarApiDot" aria-hidden="true"></span>
-        <span id="sidebarApiLabel">Menghubungkan API…</span>
+        <span id="sidebarApiLabel">Memuat model ONNX…</span>
         <span class="version">v1.0</span>
       </div>
     </aside>
@@ -84,14 +84,14 @@
           </div>
         </div>
         <div class="topbar-actions">
-          <div class="rate-chip" id="rateChip" title="Kurs TWD ke IDR yang dipakai backend">
+          <div class="rate-chip" id="rateChip" title="Kurs TWD ke IDR untuk konversi nominal">
             <span class="rate-chip-label">TWD / IDR</span>
             <strong id="rateChipValue">Memuat…</strong>
             <span id="rateChipTime" class="rate-chip-time"></span>
           </div>
-          <div class="api-status" id="apiStatus" title="Status koneksi API">
+          <div class="api-status" id="apiStatus" title="Status model ONNX dan kurs">
             <span class="status-dot" id="apiDot" aria-hidden="true"></span>
-            <span id="apiStatusText">Menghubungkan…</span>
+            <span id="apiStatusText">Memuat model…</span>
           </div>
         </div>
       </header>
@@ -103,7 +103,7 @@
             <div class="hero-copy">
               <span class="pill"><span class="pill-dot"></span>Backpropagation Neural Network</span>
               <h2 id="dashboardHeading">Pantau risiko gagal bayar dalam satu dashboard.</h2>
-              <p>Masukkan profil dan riwayat kredit nasabah dalam Rupiah. Server mengonversi nominal ke TWD, lalu menjalankan preprocessing dan model BPNN yang sama dengan proses penelitian.</p>
+              <p>Masukkan profil dan riwayat kredit nasabah dalam Rupiah. Aplikasi mengonversi nominal ke TWD, lalu menjalankan preprocessing dan model BPNN (ONNX) yang sama dengan proses penelitian — seluruhnya di browser Anda.</p>
               <div class="hero-actions">
                 <button class="button button-primary" type="button" data-view="predict">
                   Mulai Prediksi
@@ -140,7 +140,7 @@
                 <span class="stat-kicker">Semua waktu</span>
               </div>
               <p class="stat-value" id="statTotal">—</p>
-              <p class="stat-label">Total prediksi tersimpan</p>
+              <p class="stat-label">Total prediksi di browser ini</p>
             </article>
             <article class="stat-card">
               <div class="stat-top">
@@ -234,9 +234,9 @@
                 <dl class="info-list">
                   <div><dt>1 TWD</dt><dd id="sideRateValue">—</dd></div>
                   <div><dt>Diperbarui</dt><dd id="sideRateUpdated">—</dd></div>
-                  <div><dt>Diambil server</dt><dd id="sideRateFetched">—</dd></div>
+                  <div><dt>Diambil aplikasi</dt><dd id="sideRateFetched">—</dd></div>
                 </dl>
-                <p class="microcopy">Kurs diambil backend dari API publik dan dipakai satu kali untuk konversi nominal sebelum preprocessing.</p>
+                <p class="microcopy">Kurs diambil langsung dari API publik dan dipakai satu kali untuk konversi nominal sebelum preprocessing.</p>
               </section>
             </aside>
           </div>
@@ -248,7 +248,7 @@
             <div>
               <span class="pill pill-light"><span class="pill-dot"></span>23 fitur input</span>
               <h2 id="predictHeading">Prediksi risiko gagal bayar</h2>
-              <p>Isi seluruh data nasabah. Nominal menggunakan Rupiah; konversi ke TWD dilakukan satu kali oleh server dengan kurs terbaru yang tervalidasi.</p>
+              <p>Isi seluruh data nasabah. Nominal menggunakan Rupiah; konversi ke TWD dilakukan satu kali di browser dengan kurs terbaru yang tervalidasi.</p>
             </div>
             <div class="example-actions">
               <button class="button button-ghost button-small" type="button" id="fillSafeExampleButton">
@@ -298,8 +298,8 @@
             <div class="result-meta-grid">
               <div><span>Waktu prediksi</span><strong id="resultTime">—</strong></div>
               <div><span>Kurs dipakai</span><strong id="resultRate">—</strong></div>
-              <div><span>ID riwayat</span><strong id="resultId">—</strong></div>
-              <div><span>Penyimpanan</span><strong id="resultSaved">—</strong></div>
+              <div><span>ID prediksi</span><strong id="resultId">—</strong></div>
+              <div><span>Penyimpanan lokal</span><strong id="resultSaved">—</strong></div>
             </div>
 
             <details class="result-details">
@@ -562,7 +562,7 @@
                     <strong id="formRateValue">Memuat…</strong>
                     <span id="formRateUpdated">—</span>
                   </div>
-                  <p class="microcopy">Nominal tidak dikonversi di browser. Backend memakai satu kurs yang sama untuk semua nominal pada satu prediksi.</p>
+                  <p class="microcopy">Nominal dikonversi di browser dengan satu kurs yang sama untuk semua field pada satu prediksi.</p>
                   <button class="button button-primary button-block" type="submit" id="submitButton">
                     <span class="button-label">Prediksi Sekarang</span>
                     <span class="spinner" aria-hidden="true"></span>
@@ -570,7 +570,7 @@
                   <button class="button button-ghost button-block button-small" type="button" id="resetFormButton">Kosongkan form</button>
                   <p class="privacy-note">
                     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3" stroke="currentColor" stroke-width="1.7"/><rect x="4.5" y="10" width="15" height="10.5" rx="2" stroke="currentColor" stroke-width="1.7"/></svg>
-                    Data dikirim ke API backend dan disimpan di database privat dengan RLS. Kredensial tidak pernah dimuat di frontend.
+                    Semua perhitungan berjalan di perangkat Anda. Data nasabah tidak dikirim ke server; hanya kurs diunduh dari API publik.
                   </p>
                 </div>
               </aside>
@@ -584,7 +584,7 @@
             <div>
               <span class="pill pill-light"><span class="pill-dot"></span>Audit prediksi</span>
               <h2 id="historyHeading">Riwayat prediksi</h2>
-              <p>Setiap baris menyimpan snapshot 23 fitur dalam Rupiah, nilai TWD, kurs yang dipakai, serta probabilitas model.</p>
+              <p>Setiap baris menyimpan snapshot 23 fitur dalam Rupiah, nilai TWD, kurs yang dipakai, serta probabilitas model. Riwayat hanya tersimpan di browser ini (localStorage) dan tidak dikirim ke mana pun.</p>
             </div>
             <button class="button button-primary button-small" type="button" data-view="predict">Prediksi Baru</button>
           </div>
@@ -620,7 +620,7 @@
       </main>
 
       <footer class="app-footer">
-        <span>KreditGuard · Backpropagation Neural Network</span>
+        <span>KreditGuard · Backpropagation Neural Network · ONNX Runtime Web</span>
         <span>Data kurs: <a href="https://open.er-api.com" target="_blank" rel="noopener noreferrer">open.er-api.com</a></span>
       </footer>
     </div>
@@ -628,7 +628,6 @@
 
   <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="assets/js/config.js"></script>
-  <script src="assets/js/app.js"></script>
+  <script type="module" src="assets/js/app.js"></script>
 </body>
 </html>

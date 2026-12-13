@@ -1,0 +1,107 @@
+{
+  "format": "kreditguard-onnx-v1",
+  "version": "bpnn-onnx-v1",
+  "created_at": "2026-12-13T10:23:22.374734+00:00",
+  "runtime": "onnxruntime-web",
+  "input_features": 23,
+  "transformed_features": 29,
+  "threshold": 0.5,
+  "feature_order": [
+    "LIMIT_BAL",
+    "SEX",
+    "EDUCATION",
+    "MARRIAGE",
+    "AGE",
+    "PAY_0",
+    "PAY_2",
+    "PAY_3",
+    "PAY_4",
+    "PAY_5",
+    "PAY_6",
+    "BILL_AMT1",
+    "BILL_AMT2",
+    "BILL_AMT3",
+    "BILL_AMT4",
+    "BILL_AMT5",
+    "BILL_AMT6",
+    "PAY_AMT1",
+    "PAY_AMT2",
+    "PAY_AMT3",
+    "PAY_AMT4",
+    "PAY_AMT5",
+    "PAY_AMT6"
+  ],
+  "amount_fields": [
+    "LIMIT_BAL",
+    "BILL_AMT1",
+    "BILL_AMT2",
+    "BILL_AMT3",
+    "BILL_AMT4",
+    "BILL_AMT5",
+    "BILL_AMT6",
+    "PAY_AMT1",
+    "PAY_AMT2",
+    "PAY_AMT3",
+    "PAY_AMT4",
+    "PAY_AMT5",
+    "PAY_AMT6"
+  ],
+  "education_remap": {
+    "0": 4,
+    "5": 4,
+    "6": 4
+  },
+  "marriage_remap": {
+    "0": 3
+  },
+  "artifacts": {
+    "model": {
+      "file": "model.onnx",
+      "bytes": 4984,
+      "sha256": "4e940cca43576798e7bc165b0947da0a7688176279639ef479f7995e1510ba4f",
+      "source": "model_E23_A5_lr0.0001_bs32.keras"
+    },
+    "preprocessor": {
+      "file": "preprocessor.onnx",
+      "bytes": 6020,
+      "sha256": "74b5cdd2acc5fad21b95f9ddbaaf07bbe81a77cca945477ebedc2cc6092c4390",
+      "source": "preprocessor.joblib"
+    }
+  },
+  "validation": {
+    "sample": {
+      "LIMIT_BAL": 500000,
+      "SEX": 1,
+      "EDUCATION": 2,
+      "MARRIAGE": 2,
+      "AGE": 35,
+      "PAY_0": 0,
+      "PAY_2": 0,
+      "PAY_3": 0,
+      "PAY_4": 0,
+      "PAY_5": 0,
+      "PAY_6": 0,
+      "BILL_AMT1": 25000,
+      "BILL_AMT2": 24000,
+      "BILL_AMT3": 23000,
+      "BILL_AMT4": 22000,
+      "BILL_AMT5": 21000,
+      "BILL_AMT6": 20000,
+      "PAY_AMT1": 5000,
+      "PAY_AMT2": 5000,
+      "PAY_AMT3": 5000,
+      "PAY_AMT4": 5000,
+      "PAY_AMT5": 5000,
+      "PAY_AMT6": 5000
+    },
+    "transformed_shape": [
+      1,
+      29
+    ],
+    "preprocessor_max_abs_diff": 2.384185791015625e-07,
+    "model_probability_abs_diff": 7.450580596923828e-09,
+    "probability_class_1": 0.08139139413833618,
+    "probability_class_0": 0.9186086058616638,
+    "opset": 17
+  }
+}
