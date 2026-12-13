@@ -69,6 +69,7 @@ frontend/                    situs statis (yang di-deploy)
   index.html
   assets/
     css/styles.css
+    css/minimal.css        tema minimal (dimuat setelah styles.css)
     js/
       app.js                 UI + alur prediksi
       contract.js            kontrak 23 fitur, mapping, validasi
