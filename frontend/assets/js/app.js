@@ -649,9 +649,7 @@ function resultPill(prediction) {
 
 function modelLabel(record) {
   const model = (record && record.model) || {};
-  const label = model.label || model.id || "—";
-  const parts = String(label).split(" · ");
-  return parts.length > 2 ? parts.slice(0, 2).join(" · ") : label;
+  return model.label || model.id || "—";
 }
 
 /* ========================= Form ========================= */
